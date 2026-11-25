@@ -106,6 +106,11 @@ export interface CallOptions {
   signal?: AbortSignal;
   /** Record the call here instead of the ambient scope. */
   sink?: Sink;
+  /**
+   * Extra `ToolContext.attributes` for the tool. Adapters use it to pass the framework's own call details (run
+   * context, tool call options) through to a tool converted with their `coreTools`.
+   */
+  attributes?: Record<string | symbol, unknown>;
 }
 
 /** A loaded skill with the tokens its content costs where it is placed. */
@@ -361,7 +366,7 @@ export class Session {
       ...(options.callId !== undefined && { callId: options.callId }),
       ...(options.signal && { signal: options.signal }),
       ...((options.sink ?? this.options.sink) && { sink: options.sink ?? this.options.sink }),
-      attributes: { [RESULT_SLOT]: slot } as unknown as Record<string, unknown>,
+      attributes: { ...options.attributes, [RESULT_SLOT]: slot } as unknown as Record<string, unknown>,
     };
     try {
       const value = await tool.execute(args, ctx);

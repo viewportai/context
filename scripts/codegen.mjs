@@ -5,7 +5,7 @@
 //   python/src/viewportai/context/_schemas.py   the schemas as data, for jsonschema
 // Core's matcher schema is resolved from the linked core package so trigger matchers validate the same way.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,12 @@ const schemasPy = `"""${HEADER}"""\n\nfrom __future__ import annotations\n\nimpo
 
 const outputs = [
   [join(root, "ts", "src", "generated", "validators.js"), validators],
-  [join(root, "ts", "src", "generated", "validators.d.ts"), `// ${HEADER}\ntype Check = ((data: unknown) => boolean) & { errors?: unknown[] | null };\n${Object.keys(exportsMap).map((k) => `export declare const ${k}: Check;`).join("\n")}\n`],
+  [
+    join(root, "ts", "src", "generated", "validators.d.ts"),
+    `// ${HEADER}\ntype Check = ((data: unknown) => boolean) & { errors?: unknown[] | null };\n${Object.keys(exportsMap)
+      .map((k) => `export declare const ${k}: Check;`)
+      .join("\n")}\n`,
+  ],
   [join(root, "ts", "src", "generated", "schemas.ts"), schemasTs],
   [join(root, "python", "src", "viewportai", "context", "_schemas.py"), schemasPy],
 ];

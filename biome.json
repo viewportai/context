@@ -1,7 +1,19 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
-  "files": { "includes": ["ts/**", "examples/ts/**", "scripts/**", "bench/**/*.ts", "bench/**/*.mjs", "!**/node_modules", "!**/dist", "!**/coverage", "!**/generated"] },
+  "files": {
+    "includes": [
+      "ts/**",
+      "examples/ts/**",
+      "scripts/**",
+      "bench/**/*.ts",
+      "bench/**/*.mjs",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/coverage",
+      "!**/generated"
+    ]
+  },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
-  "linter": { "enabled": true, "rules": { "recommended": true } },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" } }
 }

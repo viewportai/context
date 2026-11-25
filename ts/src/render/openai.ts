@@ -27,7 +27,18 @@ export function openaiExpose(p: Prompt, override?: OpenAIRenderOptions["expose"]
 export function renderOpenAI(p: Prompt, options: OpenAIRenderOptions = {}): Record<string, unknown> {
   const api = options.api ?? "responses";
   const mode = openaiExpose(p, options.expose);
-  const declared = mode === "allowed" ? [...p.tools, ...p.deferredTools] : [...p.tools];
+  // Under `allowed` the declared array must not change as skills load: tools callable from the cached prefix in
+  // prompt order, then every other bindable tool sorted by name (bound or not; tool_choice restricts).
+  const stable = new Set(p.stableToolNames);
+  const declared =
+    mode === "allowed"
+      ? [
+          ...p.tools.filter((t) => stable.has(t.name)),
+          ...[...p.tools.filter((t) => !stable.has(t.name)), ...p.deferredTools].sort((a, b) =>
+            a.name < b.name ? -1 : 1,
+          ),
+        ]
+      : [...p.tools];
   const tools = declared.map((t) => {
     const j = jsonTool(t);
     const extra = j.provider_options?.openai ?? {};

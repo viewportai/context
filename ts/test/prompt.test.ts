@@ -137,6 +137,7 @@ describe("renderers", () => {
 
   it("openai allowed mode keeps tools stable and restricts with allowed_tools", async () => {
     const s = reg({ expose: "allowed" }).session();
+    const before = renderOpenAI(s.prompt()) as { tools: unknown[] };
     await s.call("load_skill", { name: "orders" });
     const r = renderOpenAI(s.prompt()) as {
       tools: Array<{ name: string }>;
@@ -144,11 +145,12 @@ describe("renderers", () => {
     };
     expect(r.tools.map((t) => t.name)).toEqual([
       "load_skill",
-      "lookup_order",
       "draft_reply",
       "issue_refund",
+      "lookup_order",
       "search_docs",
     ]);
+    expect(r.tools).toEqual(before.tools); // the declared array never changes as skills load
     expect(r.tool_choice.tools.map((t) => t.name)).toEqual(["load_skill", "lookup_order"]);
   });
 

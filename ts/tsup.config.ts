@@ -8,10 +8,8 @@ const subpaths = [
   "langgraph",
   "claude-agent-sdk",
   "openai-agents",
-  "mastra",
   "anthropic",
   "openai",
-  "gemini",
   "otel",
 ];
 const present = subpaths.filter((p) => existsSync(`src/${p}/index.ts`));
