@@ -1,0 +1,30 @@
+---
+title: Viewport Context
+description: Progressive skill loading, per-skill tool binding, token budgets and cache-friendly prompt assembly, for any agent stack, in Python and TypeScript.
+---
+
+Status: **In development**. Not published to npm or PyPI yet.
+
+Agents get worse and more expensive as you hand them more tools and instructions. Viewport Context lets an agent
+start small and grow on demand. You write skills as folders with a `SKILL.md`. The agent sees a short catalog and one
+tool, `load_skill`. When it loads a skill, that skill's instructions arrive and its tools become callable on the next
+step, and nothing else does. Every prompt is assembled inside a token budget, in a deterministic order that keeps the
+provider's prompt cache warm.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../examples/python/quickstart/main.py#quickstart</include>
+<include lang="ts" meta='tab="TypeScript"'>../examples/ts/quickstart/main.ts#quickstart</include>
+
+Both snippets are the [quickstart examples](https://github.com/viewportai/context/tree/main/examples), which run in
+CI with no API key and assert every value their comments show.
+
+## Where to go next
+
+- [Quickstart](./quickstart): the same session through a real agent loop.
+- Concepts: [skills](./concepts/skills), [loading](./concepts/loading), [tool binding](./concepts/binding),
+  [budgets and prompts](./concepts/budgets).
+- Guides: [Vercel AI SDK](./guides/ai-sdk), [LangGraph](./guides/langgraph),
+  [OpenAI Agents SDK](./guides/openai-agents), [Claude Agent SDK](./guides/claude-agent-sdk),
+  [Pydantic AI](./guides/pydantic-ai), [your own Anthropic or OpenAI loop](./guides/host-loops).
+- Real cases: [a support agent under a token budget](./guides/support-budget) and
+  [stable tool names and the catalog](./guides/tool-stability).
+- Reference: [API](./reference/api), [testing](./reference/testing), [CLI](./reference/cli), [events](./reference/events).

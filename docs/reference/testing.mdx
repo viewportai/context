@@ -1,0 +1,22 @@
+---
+title: Testing
+description: Scripted models, fake skills and tools, deterministic counters, and assertions on loads, budgets and cache behaviour.
+---
+
+Fakes are public API, in `viewportai.context.testing` and `@viewportai/context/testing`.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/testing/main.py#test</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/testing/main.ts#test</include>
+
+| Helper | What it gives you |
+|---|---|
+| `script(load(...), call(...), say(...))` | A scripted model: replays steps through `session.call`, building a prompt before each, and returns a `Run` (`session`, `prompts`, `results`, `messages`, `cache_invalidations`) |
+| Per-stack scripted models | `scriptedModel` in each TypeScript adapter subpath (AI SDK, LangGraph, OpenAI Agents) and the matching Python fakes, so adapter tests run the real framework with no key |
+| `fake_skills` / `fakeSkills`, `fake_tool` / `fakeTool` | An inline registry and tools that echo their arguments |
+| `tmp_skills` (pytest fixture) / `skillsDir` | Real `SKILL.md` folders in a temp dir, so tests exercise the real parser |
+| `word_counter()` / `wordCounter()`, `fixed_counter(n)` / `fixedCounter(n)` | Predictable token counts |
+| vitest `contextMatchers` | `toHaveLoaded`, `toBeWithinBudget`, `toSharePrefixWith`, `toInvalidateCacheAtMost`; `promptSerializer` for readable snapshots |
+| pytest fixtures | `skills` (your project's `skills/` with config), `tmp_skills`, `skill_events` (captured `skill_load` events) |
+
+In Python, values compare naturally (`session.loaded == ["refunds"]`, `"refunds" in session`, `result.refused`) and
+`prompt.explain()` is the `repr`, so pytest failure output is readable.

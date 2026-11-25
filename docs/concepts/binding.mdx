@@ -1,0 +1,34 @@
+---
+title: Tool binding
+description: A skill's tools are visible and callable only while the skill is loaded, and the rule holds even when a framework registers every tool up front.
+---
+
+Tool schemas, not instructions, dominate most agent prompts. Binding is where the context saving comes from: a
+skill's tools are not in the model's tool list until the skill loads.
+
+A tool may be bound by several skills; it is visible while any of them is loaded. A tool bound by no skill is an
+error by default (`unbound: "error"`), so a typo in `tools:` cannot silently expose a tool. Pass `ambient: [...]`,
+or `unbound: "ambient"`, for tools that should always be visible.
+
+## Two places, so it always holds
+
+1. **Visibility.** Each adapter shows the model only bound tools, in the way its framework allows: `activeTools`
+   in the AI SDK, a model-call middleware in LangChain, `isEnabled` in the OpenAI Agents SDK, MCP servers toggled
+   per skill in the Claude Agent SDK.
+2. **Execution.** `session.guard` is a core tool middleware around every bindable tool, and every adapter
+   dispatches through `session.call`. A call to an unbound tool never runs: it returns a refusal the model can act
+   on, `issue_refund is not available. Load the refunds skill first.` It composes with Viewport HITL's approval gate
+   in any order.
+
+## Exposure modes and the cache
+
+Changing the tool list is the most expensive cache event on most providers. `expose` makes the trade explicit:
+
+| `expose` | Request shape | Unloaded tools cost | Cache when a skill loads |
+|---|---|---|---|
+| `bound` | Only bound tools, appended in load order | Nothing | The tools block changes once per load |
+| `deferred` (Anthropic) | Every bindable tool declared with `defer_loading`; load_skill's result carries `tool_reference` blocks | Nothing in context | Preserved |
+| `allowed` (OpenAI) | Every bindable tool declared in a fixed order; `tool_choice` `allowed_tools` lists the bound ones | Full schemas, cached | Preserved |
+
+The default, `auto`, resolves per provider: `deferred` for Anthropic, `bound` everywhere else. The
+[benchmark](https://github.com/viewportai/context/blob/main/bench/RESULTS.md) reports all three on the same tasks.

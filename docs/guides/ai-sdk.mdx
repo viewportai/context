@@ -1,0 +1,28 @@
+---
+title: Vercel AI SDK
+description: Spread withSkills(skills) into generateText, streamText or a ToolLoopAgent.
+---
+
+`@viewportai/context/ai-sdk` works with `ai` 7 (and 6). TypeScript only; in Python, see [Pydantic AI](./pydantic-ai).
+
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/ai-sdk/main.ts#agent</include>
+
+`withSkills(skills)` returns `{ tools, activeTools, prepareStep }`:
+
+- `tools` holds `load_skill` and every registry tool. Each call runs through the conversation's session, so the guard
+  refuses an unbound call even if a provider ignores `activeTools`.
+- `prepareStep` rebuilds the session from the step's messages (the transcript is the state), runs triggers and the
+  router on the first step, and returns `activeTools` (bound tools, in Context's stable order) and `instructions`
+  (yours, then Context's system prompt).
+- Your own `prepareStep` still runs: pass it as `withSkills(skills, { prepareStep })`. `activeTools` merge by
+  intersection, `instructions` are yours then Context's, every other field is yours.
+
+One spread serves every user: two concurrent `generateText` calls never share a session.
+
+**Options.** `tools` for AI SDK tools outside the registry (always active), `expose: "deferred"` with
+`@ai-sdk/anthropic` to declare every bindable tool with Anthropic `defer_loading`, and `stateFrom` to read code or
+router loads from `runtimeContext`. `coreTools(record)` converts existing AI SDK tools so skills can bind them while
+keeping their schemas, `toModelOutput` and provider options.
+
+**Testing.** `scriptedModel(script(load("refunds"), call(...), say(...)))` is an AI SDK language model that replays a
+Context script with no network; `model.calls` records what each step offered.

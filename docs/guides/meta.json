@@ -1,0 +1,13 @@
+{
+  "title": "Guides",
+  "pages": [
+    "ai-sdk",
+    "langgraph",
+    "openai-agents",
+    "claude-agent-sdk",
+    "pydantic-ai",
+    "host-loops",
+    "support-budget",
+    "tool-stability"
+  ]
+}

@@ -1,0 +1,34 @@
+---
+title: Stable tool names and the catalog
+description: What keeps the provider's prompt cache warm as skills load, how to test it, and how the catalog behaves as it grows.
+---
+
+Tool names are wire names (`Tool.name`), never variable names, and the tools array is built in a fixed order:
+`load_skill`, then ambient tools by name, then bound tools in load order. The only question is what changes when a
+skill loads.
+
+## Bound: append only
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#bound</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#bound</include>
+
+## Deferred: nothing changes
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#deferred</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#deferred</include>
+
+## Test it
+
+Scripted runs count prefix breaks the way a provider would see them, so a unit test can fail the day someone puts a
+timestamp in the system prompt.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#invalidations</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#invalidations</include>
+
+## The catalog
+
+Sorted by name, so its bytes depend only on the registry. Over budget, entries shorten to their first sentence and
+then to the name, lowest priority first. Above the catalog limit, a `search_skills` tool replaces the enum.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#catalog</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#catalog</include>

@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // make docs: keep README.md and docs/ honest (FOUNDATIONS 11).
 //
-// 1. Every TypeScript and Python snippet is real. Each non-blank line of a ```ts / ```python block must appear,
-//    whitespace-collapsed and trailing comments included, in an example of that language (examples/<lang>/**).
-//    Examples run under `make examples` and assert the values their comments claim, so a snippet cannot drift from
-//    what the code prints. Opt a block out with `<!-- docs-check: skip -->` (README) or `{/* docs-check: skip */}`
-//    (MDX) on the line before it, for shapes that are not code (types, config fragments); keep those rare.
+// 1. Every TypeScript and Python snippet is real.
+//    - docs/*.mdx carry no copied code: TS and Python come only from `<include lang="ts">../../examples/...#region
+//      </include>` (Fumadocs remarkInclude). Each include must point into examples/ (which `make examples` runs and
+//      whose assertions pin every printed value) and name a region that exists (`// #region x`, `# region x`).
+//    - README.md cannot include files on GitHub, so each non-blank line of its ```ts / ```python blocks must appear,
+//      whitespace-collapsed and trailing comments included, in an example of that language.
+//    Opt a README block out with `<!-- docs-check: skip -->` on the line before it; keep that rare.
+// 5. Every example exists in both languages, except the pairs listed in COUNTERPARTS (a framework that exists in
+//    one language only, paired with its closest native counterpart in the other).
 // 2. Relative links resolve to files in the repo.
 // 3. Every MDX page has a `title` and `description`; every page is listed in its folder's meta.json and every
 //    listed page exists; docs/index.mdx carries a status label.
@@ -29,6 +33,7 @@ function walk(dir, keep) {
   return out;
 }
 
+const COUNTERPARTS = { ts: { "ai-sdk": "pydantic-ai" }, python: { "pydantic-ai": "ai-sdk" } };
 const norm = (line) => line.trim().replace(/\s+/g, " ");
 const LANGS = { ts: "ts", typescript: "ts", python: "python", py: "python" };
 
@@ -61,6 +66,11 @@ for (const file of docs) {
     let end = i + 1;
     while (end < lines.length && !/^\s*```\s*$/.test(lines[end])) end++;
     const lang = LANGS[open[2] ?? ""];
+    if (lang && file.endsWith(".mdx")) {
+      problems.push(`${rel(file)}:${i + 1}: ${lang} code must be included from examples/, not copied`);
+      i = end;
+      continue;
+    }
     const prev = norm(lines[i - 1] ?? "");
     const skip = /docs-check: skip/.test(prev);
     if (lang && skip) skipped++;
@@ -72,6 +82,25 @@ for (const file of docs) {
       }
     }
     i = end;
+  }
+
+  // 1b. Includes.
+  for (const m of text.matchAll(/<include([^>]*)>([^<]+)<\/include>/g)) {
+    const spec = m[2].trim();
+    const [path, region] = spec.split("#");
+    const target = resolve(dirname(file), path);
+    const where = `${rel(file)}: <include>${spec}`;
+    if (!/\blang="/.test(m[1])) problems.push(`${where}: needs lang="..."`);
+    if (!rel(target).startsWith("examples/")) problems.push(`${where}: must point into examples/`);
+    if (!existsSync(target)) {
+      problems.push(`${where}: file does not exist`);
+      continue;
+    }
+    snippets++;
+    if (region) {
+      const marker = new RegExp(`^\\s*(//|#)\\s*#?region\\s+${region.replace(/[-]/g, "\\-")}\\s*$`, "m");
+      if (!marker.test(readFileSync(target, "utf8"))) problems.push(`${where}: region "${region}" not found`);
+    }
   }
 
   // 2. Relative links (markdown links and href attributes), ignoring anchors and URLs.
@@ -115,6 +144,26 @@ if (existsSync(index) && !/\b(Available|Beta|In development|Planned)\b/.test(rea
 // 4. Examples carry no em dashes either.
 for (const f of walk(join(repoRoot, "examples"), (p) => /\.(ts|py|md)$/.test(p))) {
   if (readFileSync(f, "utf8").includes("—")) problems.push(`${rel(f)}: contains an em dash`);
+}
+
+// 5. Both languages.
+const exampleDirs = (lang) =>
+  existsSync(join(repoRoot, "examples", lang))
+    ? readdirSync(join(repoRoot, "examples", lang)).filter(
+        (n) =>
+          !n.startsWith(".") && n !== "node_modules" && statSync(join(repoRoot, "examples", lang, n)).isDirectory(),
+      )
+    : [];
+const have = { ts: new Set(exampleDirs("ts")), python: new Set(exampleDirs("python")) };
+for (const [lang, other] of [
+  ["ts", "python"],
+  ["python", "ts"],
+]) {
+  for (const name of have[lang]) {
+    const twin = COUNTERPARTS[lang][name] ?? name;
+    if (!have[other].has(twin))
+      problems.push(`examples/${lang}/${name} has no ${other} counterpart (examples/${other}/${twin})`);
+  }
 }
 
 if (problems.length) {

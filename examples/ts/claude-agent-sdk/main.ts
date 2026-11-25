@@ -8,11 +8,13 @@ import { loadSkills } from "@viewportai/context";
 import { withSkills } from "@viewportai/context/claude-agent-sdk";
 import { issueRefund, lookupOrder, searchDocs } from "../quickstart/tools.ts";
 
+// #region agent
 const skills = await loadSkills("../quickstart/skills", { tools: [lookupOrder, issueRefund, searchDocs] });
 const ctx = withSkills(skills); // one per conversation
 // With a key: const q = ctx.attach(query({ prompt, options: { ...ctx.options } }));
 const toggles: string[] = [];
 ctx.attach({ toggleMcpServer: async (name: string, on: boolean) => void toggles.push(`${name}=${on}`) });
+// #endregion
 
 const [a, b] = InMemoryTransport.createLinkedPair();
 const server = ctx.options.mcpServers?.skills as McpSdkServerConfigWithInstance;

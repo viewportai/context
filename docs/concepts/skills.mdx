@@ -1,0 +1,67 @@
+---
+title: Skills
+description: A skill is a folder with a SKILL.md file. Viewport reads the open Agent Skills format and adds a few optional fields.
+---
+
+A skill is one unit of capability: a name, a description the model reads in the catalog, instructions it reads once
+the skill loads, and the tools it may use while the skill is loaded.
+
+```markdown
+---
+name: refunds
+description: Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.
+tools: [lookup_order, issue_refund]
+requires: [support-voice]
+---
+# Refunds
+
+1. Look up the order. Never refund an order you have not looked up.
+2. Refunds over $100 need a human: say so and stop.
+```
+
+`name`, `description` and the body are plain [Agent Skills](https://agentskills.io/specification), so the same
+folder works in Claude Code, Codex, Cursor and every other client that reads `SKILL.md`. Folders can also hold
+`references/`, `assets/` and `scripts/`: Viewport lists them as resources and never reads or runs them on its own.
+
+## Viewport fields
+
+All optional. Keys are snake_case except the inherited `allowed-tools`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `tools` | `[]` | Tool names (wire names, `Tool.name`) bound to this skill: visible and callable only while it is loaded |
+| `requires` | `[]` | Skills loaded first, in dependency order |
+| `loading` | `model` | `always`, `model`, `router`, `trigger` or `manual` (see [Loading](./loading)) |
+| `triggers` | `[]` | `{ input: <matcher> }` or `{ tool_called: <name> }`, for `loading: trigger` |
+| `priority` | `50` | 0 to 100. Orders eviction; `always` skills default to 90 |
+| `budget` | none | Most tokens the instructions may use. Exceeding it is a load error |
+| `version` | none | Free-form label shown in events. Sessions pin the content hash, not this |
+
+Claude Code's `disable-model-invocation: true` is honored as `loading: manual`, so folders shared with Claude Code
+mean the same thing in both.
+
+## Strict consumers: the sidecar
+
+Claude Code ignores unknown frontmatter keys, but the Agent Skills reference validator and the skill upload APIs
+reject them. Put the Viewport fields in `agents/viewport.yaml` inside the skill folder instead and the `SKILL.md`
+stays spec-clean:
+
+```yaml
+# refunds/agents/viewport.yaml
+tools: [lookup_order, issue_refund]
+requires: [support-voice]
+```
+
+A key set in both places is a load error. `viewport-context export <dir> --portable` writes a copy with every
+Viewport field moved to the sidecar, and `viewport-context lint --portable` flags frontmatter a strict consumer
+would reject.
+
+## Validation
+
+Loading is strict and reports every problem at once, with file, line and path: unknown keys (with a "did you mean"),
+a `tools` entry with no registered tool, a `requires` cycle, a name that does not match its folder, two skills with
+one name, a body over its `budget`. Pass `strict: false` to load third-party folders leniently (warnings instead of
+errors, as the Agent Skills client guide recommends). `viewport-context lint` prints the same issues.
+
+A skill is a value: it is content-hashed, and a session pins each loaded skill to its hash, so a skill edited while
+a conversation is running never silently rewrites that conversation's prompt.

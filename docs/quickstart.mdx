@@ -1,0 +1,55 @@
+---
+title: Quickstart
+description: Load a folder of skills, build a session, and watch tools appear as the agent loads skills.
+---
+
+Install (once published):
+
+```sh
+pip install viewport-context      # Python 3.11+
+npm install @viewportai/context   # Node 22+
+```
+
+## 1. Write skills
+
+A skill is a folder with a `SKILL.md`. The frontmatter is the Agent Skills format plus a `tools` list: the tools this
+skill binds, by their wire names.
+
+```markdown
+---
+name: refunds
+description: Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.
+tools: [lookup_order, issue_refund]
+requires: [support-voice]
+---
+# Refunds
+
+1. Look up the order. Never refund an order you have not looked up.
+2. Refund the order total for damaged or wrong items, shipping only for late ones.
+3. Refunds over $100 need a human: say so and stop.
+```
+
+The example folder has nine skills: one `always` skill (`support-voice`) and eight the model can load.
+
+## 2. Build a session and drive it
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../examples/python/quickstart/main.py#quickstart</include>
+<include lang="ts" meta='tab="TypeScript"'>../examples/ts/quickstart/main.ts#quickstart</include>
+
+`skills` is an immutable registry: build it once at startup and share it. `session` is one conversation. The model
+starts with one tool. After `load_skill`, the refunds skill's tools are bound; the docs skill's `search_docs` is
+not, so a call to it is refused without running.
+
+## 3. Put it in an agent loop
+
+Every adapter does the same thing inside a framework. With the Vercel AI SDK it is one spread:
+
+<include lang="ts" meta='tab="TypeScript" tab-group="lang"'>../examples/ts/ai-sdk/main.ts#agent</include>
+
+With LangChain v1 or LangGraph, it is one middleware:
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../examples/python/langgraph/main.py#agent</include>
+<include lang="ts" meta='tab="TypeScript"'>../examples/ts/langgraph/main.ts#agent</include>
+
+These run against the real frameworks with a scripted model (no key): the model's first step sees only
+`load_skill`, its second sees `lookup_order` and `issue_refund` as well.

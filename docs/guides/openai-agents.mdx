@@ -1,0 +1,18 @@
+---
+title: OpenAI Agents SDK
+description: A clone of your agent whose tools enable per turn as skills load. The run context is the session.
+---
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/openai-agents/main.py#agent</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/openai-agents/main.ts#agent</include>
+
+`with_skills(skills, agent)` / `withSkills(skills, agent)` never mutates your agent. The clone carries your tools, then
+`load_skill` and every registry tool, each enabled only while a skill binding it is loaded (the runner re-evaluates
+`is_enabled` every turn). Instructions become your instructions followed by Context's system prompt, rebuilt each
+turn.
+
+Pass one session per conversation as the run context and keep it for the next turn. If your run context is your own
+type, pass `session_from` / `sessionFrom` to find the session inside it.
+
+Routers and input triggers need the user's input, which the SDK does not hand to tools: call
+`await session.prepare(input)` before running if your registry uses them.

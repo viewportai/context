@@ -7,12 +7,14 @@ import { call, load, say, script } from "@viewportai/context/testing";
 import { createAgent } from "langchain";
 import { issueRefund, lookupOrder, searchDocs } from "../quickstart/tools.ts";
 
+// #region agent
 const skills = await loadSkills("../quickstart/skills", { tools: [lookupOrder, issueRefund, searchDocs] });
 const model = scriptedModel(script(load("refunds"), call("lookup_order", { order_id: "A-1001" }), say("Refunded.")));
 
 const agent = createAgent({ model, tools: [], middleware: [withSkills(skills)], checkpointer: new MemorySaver() });
 const config = { configurable: { thread_id: "customer-42" } };
 const out = await agent.invoke({ messages: [{ role: "user", content: "My order A-1001 arrived damaged." }] }, config);
+// #endregion
 
 console.log(model.boundTools); // what the model could call at each step
 assert.deepEqual(model.boundTools[0], ["load_skill"]);

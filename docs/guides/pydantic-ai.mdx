@@ -1,0 +1,12 @@
+---
+title: Pydantic AI
+description: A toolset that grows as skills load, rebuilt from the message history every step.
+---
+
+Python only. In TypeScript, see the [Vercel AI SDK guide](./ai-sdk).
+
+<include lang="python" meta='tab="Python"'>../../examples/python/pydantic-ai/main.py#agent</include>
+
+`with_skills(skills)` returns a toolset that offers `load_skill` plus the currently bound tools on every step and
+contributes Context's instructions. The session is rebuilt from the run's messages each step, so Pydantic AI's own
+message history is all the state there is. Pass `state_from` to read code or router loads from your deps.

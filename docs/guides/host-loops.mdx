@@ -1,0 +1,24 @@
+---
+title: Your own loop (Anthropic, OpenAI)
+description: Two calls per turn for a hand-written tool-use loop on the Anthropic Messages API or the OpenAI Responses API.
+---
+
+When you call the provider API yourself, `withSkills` from the `anthropic` or `openai` subpath gives you two calls:
+`request(messages)` for the next request's fields, and `toolResults(messages)` to run the pending tool calls.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/anthropic-loop/main.py#agent</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/anthropic-loop/main.ts#agent</include>
+
+- The session is rebuilt from your messages on every call: the transcript is the state.
+- `toolResults` runs every call without a result yet, in order, on a session rebuilt from the messages before them,
+  so a `load_skill` among them applies live and emits its event. Unbound tools are refused, never run.
+- Router and trigger loads are not in the transcript; they are remembered for the same conversation, or pass the
+  saved `state`.
+
+**Anthropic.** The default exposure is `deferred`: every bindable tool is declared with `defer_loading`, and a
+`load_skill` result carries `tool_reference` blocks for the tools it binds. The tools array never changes, so loading
+a skill never invalidates the cached prefix. Cache markers go on the static and session system blocks.
+
+**OpenAI.** The Responses API by default (`api: "chat"` for Chat Completions). `expose: "allowed"` declares every
+bindable tool in a fixed order and restricts with `tool_choice` `allowed_tools`, which keeps the prefix cached at the
+cost of sending every schema; the default, `bound`, sends only bound tools.

@@ -111,6 +111,33 @@ importers:
         specifier: link:../../../../core/ts
         version: link:../../../../core/ts
 
+  examples/ts/support-budget:
+    dependencies:
+      '@viewportai/context':
+        specifier: workspace:*
+        version: link:../../../ts
+      '@viewportai/core':
+        specifier: link:../../../../core/ts
+        version: link:../../../../core/ts
+
+  examples/ts/testing:
+    dependencies:
+      '@viewportai/context':
+        specifier: workspace:*
+        version: link:../../../ts
+      '@viewportai/core':
+        specifier: link:../../../../core/ts
+        version: link:../../../../core/ts
+
+  examples/ts/tool-stability:
+    dependencies:
+      '@viewportai/context':
+        specifier: workspace:*
+        version: link:../../../ts
+      '@viewportai/core':
+        specifier: link:../../../../core/ts
+        version: link:../../../../core/ts
+
   ts:
     dependencies:
       '@viewportai/core':

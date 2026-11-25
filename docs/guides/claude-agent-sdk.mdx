@@ -1,0 +1,20 @@
+---
+title: Claude Agent SDK
+description: In-process MCP servers, one per skill, enabled as skills load, with a PreToolUse guard.
+---
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/claude-agent-sdk/main.py#agent</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/claude-agent-sdk/main.ts#agent</include>
+
+Create one per conversation. `load_skill` lives on an always-loaded `skills` server; each skill's tools live on their
+own server, `skill-<name>`. Attaching the running query disables every skill server the session has not loaded, and
+`load_skill` enables the ones it loads, so Claude Code only offers loaded tools.
+
+Binding holds without trusting visibility: a `PreToolUse` hook denies calls to skill tools that are not bound, and
+every handler runs through the session's guard. The hook only judges tools served by the in-process servers this host
+registered; Claude Code's own tools and your other MCP servers are never touched. Merge your own options around
+`ctx.options`; your hooks run before Context's, and your system prompt comes before Context's.
+
+After loading or unloading skills from code, call `refresh()`. Save `ctx.session.state` to resume a conversation.
+
+The example drives the servers through an in-memory MCP client because a real run needs Claude Code and a key.

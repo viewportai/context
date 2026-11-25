@@ -14,15 +14,20 @@ from .counter import (
     TokenCounter,
     ToolSchema,
     count_tool,
-    counter,
-    estimate,
     memoized,
     register_counter,
     resolve_counter,
     tool_text,
 )
+from .counter import estimate as _estimate
 from .estimate import estimate_tokens
 from .providers import anthropic, gemini, gemini_local, openai, remote, tiktoken
+
+
+def estimate() -> TokenCounter:
+    """The default counter: deterministic, dependency free, pinned by ``spec/conformance/estimate``."""
+    return _estimate()
+
 
 __all__ = [
     "TOOL_OVERHEAD",
@@ -32,7 +37,6 @@ __all__ = [
     "ToolSchema",
     "anthropic",
     "count_tool",
-    "counter",
     "estimate",
     "estimate_tokens",
     "gemini",

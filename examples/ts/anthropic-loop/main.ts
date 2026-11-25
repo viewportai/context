@@ -4,9 +4,7 @@ import { loadSkills } from "@viewportai/context";
 import { withSkills } from "@viewportai/context/anthropic";
 import { issueRefund, lookupOrder, searchDocs } from "../quickstart/tools.ts";
 
-const skills = await loadSkills("../quickstart/skills", { tools: [lookupOrder, issueRefund, searchDocs] });
-const ctx = withSkills(skills); // expose "deferred": the tools array and the cached prefix never change
-
+// Stands in for `new Anthropic().messages`: replays three replies and records each request.
 const requests: Array<{ tools: Array<{ name: string; defer_loading?: true }> }> = [];
 const replies = [
   {
@@ -26,6 +24,10 @@ const fakeClient = {
   },
 };
 
+// #region agent
+const skills = await loadSkills("../quickstart/skills", { tools: [lookupOrder, issueRefund, searchDocs] });
+const ctx = withSkills(skills); // expose "deferred": the tools array and the cached prefix never change
+
 const messages: unknown[] = [{ role: "user", content: "My order A-1001 arrived damaged." }];
 for (;;) {
   const res = await fakeClient.create({ model: "claude-sonnet-5", max_tokens: 1024, ...(await ctx.request(messages)) });
@@ -33,6 +35,7 @@ for (;;) {
   if (res.stop_reason !== "tool_use") break;
   messages.push({ role: "user", content: await ctx.toolResults(messages) });
 }
+// #endregion
 
 const declared = requests[0]?.tools.map((t) => `${t.name}${t.defer_loading ? " (deferred)" : ""}`);
 console.log(declared);

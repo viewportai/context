@@ -1,0 +1,20 @@
+---
+title: LangChain and LangGraph
+description: One middleware for create_agent / createAgent; loaded skills live in graph state and survive checkpoints.
+---
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/langgraph/main.py#agent</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/langgraph/main.ts#agent</include>
+
+`with_skills(skills)` / `withSkills(skills)` returns a LangChain v1 agent middleware that:
+
+- adds a `skills` key to the graph state, persisted by your checkpointer per `thread_id`;
+- registers `load_skill` and every bindable tool, so the tool node can execute them, and filters the tools the model
+  sees on each model call to the bound ones;
+- adds Context's system prompt after yours;
+- answers `load_skill` with a `Command` that updates both `skills` and `messages`.
+
+It composes with other middleware and with the agent's own tools.
+
+**Custom graphs.** Use the `skills` state field (`skills_reducer` / `skillsField()`), `skills_session(skills, state)`
+to rebuild the session in a node, and `skills_delta(before, session)` to return what changed.

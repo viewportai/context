@@ -1,0 +1,39 @@
+---
+title: A support agent under a token budget
+description: Per-request extras that give way by priority, a skill load the budget refuses, and the same load with eviction.
+---
+
+A support agent's request carries stable parts (instructions, the voice skill, the catalog) and per-request parts
+(today's date, the customer's order history, a policy snippet). The budget decides what gives way.
+
+## The registry
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#registry</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#registry</include>
+
+## Per-request extras
+
+Extras go in the `turn` tier, after everything cacheable. Lower priority gives way first: truncated at a paragraph
+boundary, then dropped. `truncate: false` keeps a section whole. Every decision is in `prompt.dropped`.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#extras</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#extras</include>
+
+Here the order history is cut to fit and the date and policy survive. Skills are never cut or dropped at prompt
+time: a skill's instructions and its tools must agree.
+
+## A load that does not fit
+
+Loads are checked before anything changes. By default the model gets a readable refusal with the numbers.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#reject</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#reject</include>
+
+## Eviction
+
+With `on_over_budget="evict"`, the lowest-priority, least recently loaded skills the model or a router loaded are
+unloaded to make room. Their tools unbind on the next step; their instructions stay in the transcript (they were
+already sent), and the budget counts what Context will send next. Skills loaded from code are never evicted.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#evict</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#evict</include>
