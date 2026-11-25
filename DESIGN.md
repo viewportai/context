@@ -944,6 +944,36 @@ If core's `Tool` lacks a place for provider hints (`defer_loading`, `strict`, ca
 
 ---
 
+## 19. Durable execution and multi-tenancy (FOUNDATIONS 12.1, 12.2)
+
+Context holds no durable state of its own: `SessionState` is a value the host keeps (graph state, run context, its
+own store) and the transcript is the rest of the state. So there is no crash conformance suite for Context
+(FOUNDATIONS 12.3 applies to packages with durable state); what follows is its at-least-once contract.
+
+| Operation | Runs twice (retry, replay, recovery) | Idempotency key |
+|---|---|---|
+| `registry.session(state=, messages=)` | Same inputs, same session: rebuilding is pure | The inputs themselves |
+| `session.prompt(...)` | Pure: same registry, state and arguments give the same bytes | n/a |
+| `load_skill` through `session.call` | Second load returns `already_loaded` with no body and no state change; it does no I/O | Skill name |
+| Replay of a transcript (`sync`, `session(messages=)`) | Calls already seen are skipped | Tool call id (`call_id` / `callId`) |
+| `session.load` / `unload` from code | Idempotent (`already_loaded`; `unload` of an absent skill returns false) | Skill name |
+| A bound tool through `session.call` | Context runs it once per call; the tool's own effect is the host's to make idempotent (wrap it in a durable step) | Host-defined |
+| Events (`skill_load`, `skill_unload`, `context_assembly`) | Emitted again on a live re-run; never on transcript replay | Core event ids (seed hook in core) |
+
+Hosts on a durable runtime put the model call in a durable step and keep Context's work outside or inside it freely:
+assembly and `load_skill` are pure functions of state (examples `langgraph-durable`, which runs the Python model step
+under DBOS).
+
+**Multi-tenancy.** One registry per tenant: `configure(...)` for different defaults (shares everything), `extend(...)`
+for tenant skills and tools on a shared pack (layered: shares the pack's skills, tools and owner lists by reference;
+measured in `bench/TENANTS.md`). Process-wide caches are keyed on immutable values (a tool object and a counter, a
+skill's content hash, a registry object), never on tenant identity or mutable state, so nothing leaks between tenants.
+Sessions are per conversation and never shared. Planned with core CR-CORE-3: an optional `tenant` on sessions,
+carried on every event Context emits.
+
+**Planned from Harrison feedback (P2).** CR-CTX-2: reasons on refusals (`deny={skill: reason}` surfaced in
+`LoadResult.message` and events). CR-CTX-4: `Section.source` provenance in `context_assembly` events. Both additive.
+
 ## Appendix A: research notes (2026-11-25)
 
 All checked on 2026-11-25 against official docs or package source. Doc pages showed no "last updated" dates.

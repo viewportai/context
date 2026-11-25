@@ -1,7 +1,7 @@
 import { SpecError } from "@viewportai/core";
 import { describe, expect, it } from "vitest";
 import { defineSkill, inline, loadSkills, SkillNotFound, SkillRegistry } from "../src/index.js";
-import { skillsDir } from "../src/testing/index.js";
+import { fakeSkills, fakeTool, skillsDir } from "../src/testing/index.js";
 import { issueRefund, lookupOrder, TOOLS } from "./helpers.js";
 
 const issues = (fn: () => unknown): string[] => {
@@ -102,5 +102,115 @@ describe("SkillRegistry", () => {
     expect(r.options.budget).toBeUndefined();
     expect(small.get("a")).toBe(r.get("a"));
     expect(small.digest).toBe(r.digest);
+  });
+});
+
+describe("SkillRegistry.extend (per-tenant registries)", () => {
+  const pack = () =>
+    fakeSkills(
+      {
+        voice: { description: "Voice.", body: "Be brief.", loading: "always" },
+        refunds: { description: "Refunds.", tools: ["issue_refund"], requires: ["voice"], body: "Pack refunds." },
+      },
+      { tools: [fakeTool("issue_refund")], budget: 4_000 },
+    );
+
+  it("adds tenant skills and tools on top of the pack, sharing the pack's skill values and defaults", () => {
+    const base = pack();
+    const acme = base.extend(
+      {
+        skills: [
+          {
+            name: "crm",
+            description: "CRM.",
+            instructions: "Use the CRM.",
+            tools: ["crm_lookup"],
+            requires: ["refunds"],
+          },
+        ],
+        tools: [fakeTool("crm_lookup")],
+      },
+      { allow: ["refunds", "crm"] },
+    );
+    expect(acme.names).toEqual(["crm", "refunds", "voice"]);
+    expect(acme.get("refunds")).toBe(base.get("refunds"));
+    expect(acme.options.budget).toEqual(base.options.budget);
+    expect(acme.options.allow).toEqual(["refunds", "crm"]);
+    expect(base.names).toEqual(["refunds", "voice"]);
+    expect(acme.ownersOf("crm_lookup")).toEqual(["crm"]);
+  });
+
+  it("refuses a name clash unless last_wins, which lets a tenant replace a pack skill", () => {
+    const tenantRefunds = {
+      name: "refunds",
+      description: "Acme refunds.",
+      instructions: "Acme rules.",
+      tools: ["issue_refund"],
+    };
+    expect(() => pack().extend({ skills: [tenantRefunds] })).toThrow(/defined twice/);
+    const acme = pack().extend({ skills: [tenantRefunds] }, { onConflict: "last_wins" });
+    expect(acme.get("refunds").instructions).toBe("Acme rules.");
+  });
+
+  it("validates the combined set: a tenant skill binding a missing tool is an error", () => {
+    expect(() =>
+      pack().extend({ skills: [{ name: "x", description: "X.", instructions: "", tools: ["nope"] }] }),
+    ).toThrow(/nope/);
+  });
+
+  it("sessions of an extended registry bind tenant tools on load", async () => {
+    const acme = pack().extend({
+      skills: [{ name: "crm", description: "CRM.", instructions: "Use the CRM.", tools: ["crm_lookup"] }],
+      tools: [fakeTool("crm_lookup")],
+    });
+    const s = acme.session();
+    expect((await s.call("crm_lookup", {})).refused).toBe(true);
+    await s.call("load_skill", { name: "crm" });
+    expect((await s.call("crm_lookup", {})).ok).toBe(true);
+  });
+
+  it("layers maps: tools, owners and sizes are the union; a replaced skill's tools change owners", () => {
+    const base = pack();
+    const acme = base.extend(
+      {
+        skills: [{ name: "refunds", description: "Acme.", instructions: "Acme.", tools: ["crm"] }],
+        tools: [fakeTool("crm"), fakeTool("issue_refund_v2")],
+      },
+      { onConflict: "last_wins", ambient: ["issue_refund", "issue_refund_v2"] },
+    );
+    expect([...acme.tools.keys()].sort()).toEqual(["crm", "issue_refund", "issue_refund_v2"]);
+    expect(acme.tools.size).toBe(3);
+    expect(acme.ownersOf("issue_refund")).toEqual([]);
+    expect(acme.ownersOf("crm")).toEqual(["refunds"]);
+    expect(acme.ambient).toEqual(["issue_refund", "issue_refund_v2"]);
+    expect(base.ownersOf("issue_refund")).toEqual(["refunds"]);
+  });
+
+  it("a replaced skill leaving a pack tool unbound is an error unless it is ambient", () => {
+    expect(() =>
+      pack().extend(
+        { skills: [{ name: "refunds", description: "Acme.", instructions: "Acme." }] },
+        { onConflict: "last_wins" },
+      ),
+    ).toThrow(/issue_refund" is not bound/);
+  });
+
+  it("extends an extended registry and detects cycles through tenant skills", () => {
+    const one = pack().extend({ skills: [{ name: "a", description: "A.", instructions: "", requires: ["refunds"] }] });
+    const two = one.extend({ skills: [{ name: "b", description: "B.", instructions: "", requires: ["a"] }] });
+    expect(two.names).toEqual(["a", "b", "refunds", "voice"]);
+    expect(two.closure("b")).toEqual(["voice", "refunds", "a", "b"]);
+    expect(() =>
+      one.extend(
+        { skills: [{ name: "voice", description: "V.", instructions: "", requires: ["a"] }] },
+        { onConflict: "last_wins" },
+      ),
+    ).toThrow(/cycle/);
+  });
+
+  it("checks a tenant skill's own instruction budget", () => {
+    expect(() =>
+      pack().extend({ skills: [{ name: "long", description: "L.", instructions: "word ".repeat(400), budget: 10 }] }),
+    ).toThrow(/over its budget/);
   });
 });

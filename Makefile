@@ -49,5 +49,6 @@ docs:
 
 bench:
 	node --experimental-strip-types --disable-warning=ExperimentalWarning bench/run.ts
+	node --expose-gc --experimental-strip-types --disable-warning=ExperimentalWarning bench/tenants.ts 50000
 
 check: lint types test conformance build examples docs

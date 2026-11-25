@@ -87,6 +87,27 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  examples/ts/langgraph-durable:
+    dependencies:
+      '@langchain/core':
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(openai@7.64.0(google-auth-library@10.9.1)(undici@6.29.1)(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
+      '@langchain/langgraph':
+        specifier: 1.7.5
+        version: 1.7.5(@langchain/core@1.5.1(@opentelemetry/api@1.10.0)(openai@7.64.0(google-auth-library@10.9.1)(undici@6.29.1)(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(zod@4.6.7)
+      '@viewportai/context':
+        specifier: workspace:*
+        version: link:../../../ts
+      '@viewportai/core':
+        specifier: link:../../../../core/ts
+        version: link:../../../../core/ts
+      langchain:
+        specifier: 1.6.8
+        version: 1.6.8(@langchain/core@1.5.1(@opentelemetry/api@1.10.0)(openai@7.64.0(google-auth-library@10.9.1)(undici@6.29.1)(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(openai@7.64.0(google-auth-library@10.9.1)(undici@6.29.1)(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   examples/ts/openai-agents:
     dependencies:
       '@openai/agents':

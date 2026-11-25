@@ -66,6 +66,7 @@ dev = [
   "ruff>=0.8",
   "pyright>=1.1.390",
   "mypy>=1.13",
+  "dbos>=3.7",
 ]
 
 [tool.pytest.ini_options]

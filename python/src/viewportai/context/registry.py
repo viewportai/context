@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Callable, Iterator, Mapping, Sequence
+import weakref
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, NotRequired, Unpack, cast
@@ -90,6 +91,9 @@ class SkillTokens:
 
 
 _SOURCE_DEFAULT = "skills"
+_TOOL_TOKENS: weakref.WeakKeyDictionary[TokenCounter, weakref.WeakKeyDictionary[Tool[Any], int]] = (
+    weakref.WeakKeyDictionary()
+)
 _Entry = tuple[SkillSource, "RawSkill | Skill | Mapping[str, Any]"]
 
 
@@ -99,12 +103,12 @@ class _Internals:
     def __init__(
         self,
         *,
-        skills: dict[str, Skill],
+        skills: Mapping[str, Skill],
         names: list[str],
-        tools: dict[str, Tool[Any]],
-        owners: dict[str, list[str]],
+        tools: Mapping[str, Tool[Any]],
+        owners: Mapping[str, list[str]],
         ambient: list[str],
-        sources: dict[str, SkillSource],
+        sources: Mapping[str, SkillSource],
         warnings: list[SpecIssue],
     ) -> None:
         self.skills = skills
@@ -115,7 +119,6 @@ class _Internals:
         self.sources = sources
         self.warnings = warnings
         self.closures: dict[str, list[str]] = {}
-        self.tool_tokens: dict[int, tuple[TokenCounter, dict[str, int]]] = {}
         self.digest: str | None = None
 
 
@@ -366,22 +369,27 @@ class SkillRegistry:
         )
 
     def tool_tokens(self, name: str, counter: TokenCounter | None = None) -> int:
-        """Tokens of one tool definition with the given counter. Memoized per counter."""
+        """Tokens of one tool definition with the given counter. Memoized per (counter, tool object), process-wide:
+        every registry sharing a tool object (the tenants of one pack) shares the counts. Keyed on immutable objects,
+        never on per-tenant state (FOUNDATIONS 12.2); a counter that cannot be weakly referenced is not memoized."""
         c = counter or self.options.counter
-        i = self._internals
-        held: tuple[TokenCounter, dict[str, int]] | None = i.tool_tokens.get(id(c))
-        if held is None:
-            held = (c, {})  # keeps the counter alive so its id is never reused
-            i.tool_tokens[id(c)] = held
-        memo = held[1]
-        hit = memo.get(name)
-        if hit is not None:
-            return hit
-        t = i.tools.get(name)
+        t = self._internals.tools.get(name)
         if t is None:
             raise ContextError("context.tool_unknown", f'Unknown tool "{name}".')
+        memo: weakref.WeakKeyDictionary[Tool[Any], int] | None
+        hit: int | None
+        try:
+            memo = _TOOL_TOKENS.get(c)
+            if memo is None:
+                memo = weakref.WeakKeyDictionary()
+                _TOOL_TOKENS[c] = memo
+            hit = memo.get(t)
+        except TypeError:  # the counter is not weak-referenceable or hashable
+            return count_tool(c, tool_schema(t))
+        if hit is not None:
+            return hit
         n = count_tool(c, tool_schema(t))
-        memo[name] = n
+        memo[t] = n
         return n
 
     def closure(self, name: str) -> list[str]:
@@ -415,6 +423,54 @@ class SkillRegistry:
         """
         current = {f.name: getattr(self.options, f.name) for f in fields(self.options)}
         return SkillRegistry.from_internals(self._internals, _resolve({**current, **defined(options)}, self._internals))
+
+    def extend(
+        self,
+        *,
+        skills: Sequence[Skill | Mapping[str, Any]] = (),
+        tools: Sequence[Tool[Any] | Callable[..., Any]] = (),
+        on_conflict: Literal["error", "last_wins"] | None = None,
+        ambient: Sequence[str] = (),
+        **options: Unpack[SessionOptions],
+    ) -> SkillRegistry:
+        """A new registry with this one's skills plus more: a tenant's own skills on top of a shared pack. Base skills
+        are the same immutable values (parsed once, never re-read), tools and session defaults carry over, and
+        ``options`` override defaults for the new registry. A skill with a base skill's name is an error unless
+        ``on_conflict="last_wins"`` (the tenant's version replaces the pack's). Only what is new is validated, so a
+        tenant skill can require pack skills and bind pack tools. For the same skills with different defaults (a
+        tenant's ``allow`` list or budget), ``configure()`` is cheaper: it shares everything.
+
+        ::
+
+            pack = load_skills("packs/support-v3", tools=tools)
+            acme = pack.extend(skills=acme_skills, tools=[acme_crm], allow=["refunds", "acme-voice"])
+        """
+        internals = _extend_internals(self._internals, skills, tools, on_conflict, ambient)
+        current = {f.name: getattr(self.options, f.name) for f in fields(self.options)}
+        try:
+            resolved = _resolve({**current, **defined(options)}, internals)
+        except SpecError as err:
+            raise SpecError(err.issues, code="context.skills_invalid", subject="skills") from err
+        over: list[SpecIssue] = []
+        for entry in skills:
+            skill = internals.skills[entry.name if isinstance(entry, Skill) else entry["name"]]
+            if skill.budget is None:
+                continue
+            used = resolved.counter.count(skill.instructions)
+            if used > skill.budget:
+                over.append(
+                    SpecIssue(
+                        path="budget",
+                        code="context.skill_over_budget",
+                        message=(
+                            f'Skill "{skill.name}" instructions are {used} tokens ({resolved.counter.name}), '
+                            f"over its budget of {skill.budget}."
+                        ),
+                    )
+                )
+        if over:
+            raise SpecError(over, code="context.skills_invalid", subject="skills")
+        return SkillRegistry.from_internals(internals, resolved)
 
     def session(
         self,
@@ -536,6 +592,151 @@ def _tool_issue(name: str, message: str) -> SpecIssue:
 def _as_tool(t: Tool[Any] | Callable[..., Any]) -> Tool[Any]:
     found: Any = t if isinstance(t, Tool) else tool(t)  # pyright: ignore[reportUnknownVariableType]  # core's tool() overloads are generic over the function's signature
     return found  # type: ignore[no-any-return]
+
+
+class _Layered(Mapping[str, Any]):
+    """A read-only mapping over a shared base mapping plus a few own entries (which win). Tenant registries built with
+    ``extend`` hold only their own skills, tools and owner lists; everything else is the pack's, shared by
+    reference. Iteration is the base's order, then own-only keys."""
+
+    def __init__(self, base: Mapping[str, Any], own: Mapping[str, Any]) -> None:
+        self._base = base
+        self._own = own
+        self._size = len(base) + sum(1 for k in own if k not in base)
+
+    def __getitem__(self, key: str) -> Any:  # noqa: ANN401
+        if key in self._own:
+            return self._own[key]
+        return self._base[key]
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._own or key in self._base
+
+    def __len__(self) -> int:
+        return self._size
+
+    def __iter__(self) -> Iterator[str]:
+        yield from self._base
+        for k in self._own:
+            if k not in self._base:
+                yield k
+
+
+def _extend_internals(
+    base: _Internals,
+    skills_in: Iterable[Skill | Mapping[str, Any]],
+    tools_in: Iterable[Tool[Any] | Callable[..., Any]],
+    on_conflict: str | None,
+    extra_ambient: Sequence[str],
+) -> _Internals:
+    """Internals for ``extend``: validate only what is new, share the rest of the base by reference."""
+    issues: list[SpecIssue] = []
+    source = inline(list(skills_in))
+    own_skills: dict[str, Skill] = {}
+    for entry in source.read():
+        try:
+            skill = entry if isinstance(entry, Skill) else Skill(**cast("Mapping[str, Any]", entry))
+        except SpecError as err:
+            issues.extend(err.issues)
+            continue
+        if skill.name in own_skills or (skill.name in base.skills and on_conflict != "last_wins"):
+            issues.append(
+                SpecIssue(
+                    path="name",
+                    code="context.skill_duplicate",
+                    message=(
+                        f'Skill "{skill.name}" is defined twice (the base registry and extend). '
+                        'Rename one, or pass on_conflict="last_wins".'
+                    ),
+                )
+            )
+            continue
+        own_skills[skill.name] = skill
+    own_tools: dict[str, Tool[Any]] = {}
+    for raw in tools_in:
+        t = _as_tool(raw)
+        if t.name in own_tools or (t.name in base.tools and base.tools[t.name] is not t):
+            issues.append(_tool_issue(t.name, f'Tool "{t.name}" is passed twice.'))
+            continue
+        if t.name not in base.tools:
+            own_tools[t.name] = t
+    skills: Mapping[str, Skill] = _Layered(base.skills, own_skills) if own_skills else base.skills
+    tools: Mapping[str, Tool[Any]] = _Layered(base.tools, own_tools) if own_tools else base.tools
+    added = [n for n in own_skills if n not in base.skills]
+    names = sorted([*base.names, *added]) if added else base.names
+
+    # Owner lists change only for tools of new or replaced skills.
+    affected: dict[str, None] = {}
+    for s in own_skills.values():
+        for name_ in s.tools:
+            affected[name_] = None
+    for n in own_skills:
+        replaced = base.skills.get(n)
+        for name_ in replaced.tools if replaced is not None else ():
+            affected[name_] = None
+    own_owners = {tn: [n for n in names if tn in skills[n].tools] for tn in affected}
+    owners: Mapping[str, list[str]] = _Layered(base.owners, own_owners) if own_owners else base.owners
+
+    for s in own_skills.values():
+        for idx, bound in enumerate(s.tools):
+            if bound not in tools:
+                hint = did_you_mean(bound, tools)
+                issues.append(
+                    SpecIssue(
+                        path=f"tools[{idx}]",
+                        code="context.tool_missing",
+                        message=(
+                            f'Skill "{s.name}" binds tool "{bound}", which was not passed to extend or the base '
+                            f"registry.{suggest(hint)}"
+                        ),
+                        suggestion=hint,
+                    )
+                )
+        for idx, dep in enumerate(s.requires):
+            if dep not in skills:
+                hint = did_you_mean(dep, names)
+                issues.append(
+                    SpecIssue(
+                        path=f"requires[{idx}]",
+                        code="context.skill_missing",
+                        message=f'Skill "{s.name}" requires "{dep}", which does not exist.{suggest(hint)}',
+                        suggestion=hint,
+                    )
+                )
+    if own_skills:
+        cycle = _find_cycle(skills)
+        if cycle:
+            issues.append(
+                SpecIssue(
+                    path="requires",
+                    code="context.requires_cycle",
+                    message=f"requires has a cycle: {' -> '.join(cycle)}.",
+                )
+            )
+    for a in extra_ambient:
+        if a not in tools:
+            issues.append(_tool_issue(a, f'Ambient tool "{a}" is not a tool of this registry.'))
+    ambient = sorted({*base.ambient, *extra_ambient}) if extra_ambient else base.ambient
+    for tn in [*own_tools, *affected]:
+        if owners.get(tn) or tn in ambient:
+            continue
+        issues.append(
+            _tool_issue(
+                tn, f'Tool "{tn}" is not bound by any skill. Add it to a skill\'s tools, or list it in ambient.'
+            )
+        )
+    if issues:
+        raise SpecError(issues, code="context.skills_invalid", subject="skills")
+    own_sources: dict[str, SkillSource] = dict.fromkeys(own_skills, source)
+    return _Internals(
+        skills=skills,
+        names=names,
+        tools=tools,
+        owners=owners,
+        ambient=ambient,
+        sources=_Layered(base.sources, own_sources) if own_sources else base.sources,
+        warnings=base.warnings,
+    )
 
 
 def _find_cycle(skills: Mapping[str, Skill]) -> list[str] | None:

@@ -63,11 +63,11 @@ interface Internals {
   readonly sources: ReadonlyMap<string, SkillSource>;
   readonly warnings: readonly SpecIssue[];
   readonly closures: Map<string, readonly string[]>;
-  readonly toolTokens: Map<TokenCounter, Map<string, number>>;
   digest?: string;
 }
 
 const SOURCE_DEFAULT = "skills";
+const TOOL_TOKENS = new WeakMap<TokenCounter, WeakMap<Tool, number>>();
 
 /**
  * Load skills from folders or sources, apply config (arguments > environment > `viewport.config.*` > defaults),
@@ -237,18 +237,19 @@ export class SkillRegistry implements Iterable<Skill> {
 
   /** Tokens of one tool definition with the given counter. Memoized per counter. */
   toolTokens(name: string, counter: TokenCounter = this.options.counter): number {
-    const i = internalsOf(this);
-    let m = i.toolTokens.get(counter);
-    if (!m) {
-      m = new Map();
-      i.toolTokens.set(counter, m);
-    }
-    const hit = m.get(name);
-    if (hit !== undefined) return hit;
-    const tool = i.tools.get(name);
+    const tool = internalsOf(this).tools.get(name);
     if (!tool) throw new ContextError("context.tool_unknown", `Unknown tool "${name}".`);
+    // Memoized per (counter, tool object), process-wide: every tenant registry sharing a pack's tools shares the
+    // counts. Keyed on immutable objects, never on per-tenant state (FOUNDATIONS 12.2).
+    let m = TOOL_TOKENS.get(counter);
+    if (!m) {
+      m = new WeakMap();
+      TOOL_TOKENS.set(counter, m);
+    }
+    const hit = m.get(tool);
+    if (hit !== undefined) return hit;
     const n = countTool(counter, toolSchema(tool));
-    m.set(name, n);
+    m.set(tool, n);
     return n;
   }
 
@@ -281,6 +282,50 @@ export class SkillRegistry implements Iterable<Skill> {
     const i = internalsOf(this);
     const r = Object.create(SkillRegistry.prototype) as SkillRegistry;
     adopt(r, i, resolve({ ...this.options, ...defined(options) }, i));
+    return r;
+  }
+
+  /**
+   * A new registry with this one's skills plus more: a tenant's own skills on top of a shared pack. Base skills are
+   * the same immutable values (parsed once, never re-read), tools and session defaults carry over, and `options`
+   * override defaults for the new registry. A skill with a base skill's name is an error unless
+   * `onConflict: "last_wins"` (the tenant's version replaces the pack's). Everything is validated again together,
+   * so a tenant skill can require pack skills and bind pack tools. For the same skills with different defaults
+   * (a tenant's `allow` list or budget), `configure()` is cheaper: it shares everything.
+   *
+   *     const pack = await loadSkills("packs/support-v3", { tools });
+   *     const acme = pack.extend({ skills: acmeSkills, tools: [acmeCrm] }, { allow: ["refunds", "acme-voice"] });
+   */
+  extend(
+    more: { skills?: ReadonlyArray<Skill | SkillInit>; tools?: readonly Tool[] } = {},
+    options: SessionOptions & { onConflict?: "error" | "last_wins"; ambient?: readonly string[] } = {},
+  ): SkillRegistry {
+    const { onConflict, ambient, ...session } = options;
+    const internals = extendInternals(internalsOf(this), more, { onConflict, ambient });
+    let resolved: ResolvedOptions;
+    try {
+      resolved = resolve({ ...this.options, ...defined(session) }, internals);
+    } catch (err) {
+      if (err instanceof SpecError)
+        throw new SpecError(err.issues, { code: "context.skills_invalid", subject: "skills" });
+      throw err;
+    }
+    const over: SpecIssue[] = [];
+    for (const s of more.skills ?? []) {
+      const skill = internals.skills.get(s.name) as Skill;
+      if (skill.budget === undefined) continue;
+      const used = resolved.counter.count(skill.instructions);
+      if (used > skill.budget) {
+        over.push({
+          path: "budget",
+          code: "context.skill_over_budget",
+          message: `Skill "${skill.name}" instructions are ${used} tokens (${resolved.counter.name}), over its budget of ${skill.budget}.`,
+        });
+      }
+    }
+    if (over.length > 0) throw new SpecError(over, { code: "context.skills_invalid", subject: "skills" });
+    const r = Object.create(SkillRegistry.prototype) as SkillRegistry;
+    adopt(r, internals, resolved);
     return r;
   }
 
@@ -551,7 +596,6 @@ function build(entries: readonly Entry[], options: RegistryOptions): SkillRegist
     sources,
     warnings,
     closures: new Map(),
-    toolTokens: new Map(),
   };
   let resolved: ResolvedOptions | undefined;
   if (issues.length === 0) {
@@ -588,6 +632,157 @@ function build(entries: readonly Entry[], options: RegistryOptions): SkillRegist
 
 function toolIssue(name: string, message: string): SpecIssue {
   return { path: `tools.${name}`, code: "context.tool_invalid", message };
+}
+
+/**
+ * A read-only map over a shared base map plus a few own entries (which win). Tenant registries built with `extend`
+ * hold only their own skills, tools and owner lists; everything else is the pack's, shared by reference.
+ */
+class Layered<K, V> implements ReadonlyMap<K, V> {
+  readonly size: number;
+  constructor(
+    private readonly base: ReadonlyMap<K, V>,
+    private readonly own: ReadonlyMap<K, V>,
+  ) {
+    let added = 0;
+    for (const k of own.keys()) if (!base.has(k)) added++;
+    this.size = base.size + added;
+  }
+  get(k: K): V | undefined {
+    return this.own.has(k) ? this.own.get(k) : this.base.get(k);
+  }
+  has(k: K): boolean {
+    return this.own.has(k) || this.base.has(k);
+  }
+  *entries(): MapIterator<[K, V]> {
+    for (const [k, v] of this.base) yield [k, this.own.has(k) ? (this.own.get(k) as V) : v];
+    for (const [k, v] of this.own) if (!this.base.has(k)) yield [k, v];
+  }
+  *keys(): MapIterator<K> {
+    for (const [k] of this.entries()) yield k;
+  }
+  *values(): MapIterator<V> {
+    for (const [, v] of this.entries()) yield v;
+  }
+  forEach(fn: (value: V, key: K, map: ReadonlyMap<K, V>) => void): void {
+    for (const [k, v] of this.entries()) fn(v, k, this);
+  }
+  [Symbol.iterator](): MapIterator<[K, V]> {
+    return this.entries();
+  }
+}
+
+/** Internals for `extend`: validate only what is new, share the rest of the base by reference. */
+function extendInternals(
+  base: Internals,
+  more: { skills?: ReadonlyArray<Skill | SkillInit>; tools?: readonly Tool[] },
+  options: { onConflict: "error" | "last_wins" | undefined; ambient: readonly string[] | undefined },
+): Internals {
+  const issues: SpecIssue[] = [];
+  const source = inline(more.skills ?? []);
+  const ownSkills = new Map<string, Skill>();
+  for (const entry of more.skills ?? []) {
+    let skill: Skill;
+    try {
+      skill = "hash" in entry ? (entry as Skill) : defineSkill(entry as SkillInit);
+    } catch (err) {
+      if (!(err instanceof SpecError)) throw err;
+      issues.push(...err.issues);
+      continue;
+    }
+    if (ownSkills.has(skill.name) || (base.skills.has(skill.name) && options.onConflict !== "last_wins")) {
+      issues.push({
+        path: "name",
+        code: "context.skill_duplicate",
+        message: `Skill "${skill.name}" is defined twice (the base registry and extend). Rename one, or pass onConflict: "last_wins".`,
+      });
+      continue;
+    }
+    ownSkills.set(skill.name, skill);
+  }
+  const ownTools = new Map<string, Tool>();
+  for (const t of more.tools ?? []) {
+    if (ownTools.has(t.name) || (base.tools.has(t.name) && base.tools.get(t.name) !== t)) {
+      issues.push(toolIssue(t.name, `Tool "${t.name}" is passed twice.`));
+      continue;
+    }
+    if (!base.tools.has(t.name)) ownTools.set(t.name, t);
+  }
+  const skills: ReadonlyMap<string, Skill> = ownSkills.size ? new Layered(base.skills, ownSkills) : base.skills;
+  const tools: ReadonlyMap<string, Tool> = ownTools.size ? new Layered(base.tools, ownTools) : base.tools;
+  const added = [...ownSkills.keys()].filter((n) => !base.skills.has(n));
+  const names = added.length ? [...base.names, ...added].sort() : base.names;
+
+  // Owner lists change only for tools of new or replaced skills.
+  const affected = new Set<string>();
+  for (const s of ownSkills.values()) for (const t of s.tools) affected.add(t);
+  for (const n of ownSkills.keys()) for (const t of base.skills.get(n)?.tools ?? []) affected.add(t);
+  const ownOwners = new Map<string, string[]>();
+  for (const t of affected)
+    ownOwners.set(
+      t,
+      names.filter((n) => (skills.get(n) as Skill).tools.includes(t)),
+    );
+  const owners: ReadonlyMap<string, readonly string[]> = ownOwners.size
+    ? new Layered(base.owners, ownOwners)
+    : base.owners;
+
+  for (const s of ownSkills.values()) {
+    s.tools.forEach((t, idx) => {
+      if (!tools.has(t)) {
+        const hint = didYouMean(t, tools.keys());
+        issues.push({
+          path: `tools[${idx}]`,
+          code: "context.tool_missing",
+          message: `Skill "${s.name}" binds tool "${t}", which was not passed to extend or the base registry.${hint ? ` Did you mean "${hint}"?` : ""}`,
+          ...(hint !== undefined && { suggestion: hint }),
+        });
+      }
+    });
+    s.requires.forEach((dep, idx) => {
+      if (!skills.has(dep)) {
+        const hint = didYouMean(dep, names);
+        issues.push({
+          path: `requires[${idx}]`,
+          code: "context.skill_missing",
+          message: `Skill "${s.name}" requires "${dep}", which does not exist.${hint ? ` Did you mean "${hint}"?` : ""}`,
+          ...(hint !== undefined && { suggestion: hint }),
+        });
+      }
+    });
+  }
+  if (ownSkills.size) {
+    const cycle = findCycle(skills);
+    if (cycle) {
+      issues.push({
+        path: "requires",
+        code: "context.requires_cycle",
+        message: `requires has a cycle: ${cycle.join(" -> ")}.`,
+      });
+    }
+  }
+  const extraAmbient = options.ambient ?? [];
+  for (const a of extraAmbient)
+    if (!tools.has(a)) issues.push(toolIssue(a, `Ambient tool "${a}" is not a tool of this registry.`));
+  const ambient = extraAmbient.length ? [...new Set([...base.ambient, ...extraAmbient])].sort() : base.ambient;
+  for (const t of [...ownTools.keys(), ...affected]) {
+    if ((owners.get(t)?.length ?? 0) > 0 || ambient.includes(t)) continue;
+    issues.push(
+      toolIssue(t, `Tool "${t}" is not bound by any skill. Add it to a skill's tools, or list it in ambient.`),
+    );
+  }
+  if (issues.length > 0) throw new SpecError(issues, { code: "context.skills_invalid", subject: "skills" });
+  const ownSources = new Map<string, SkillSource>([...ownSkills.keys()].map((n) => [n, source]));
+  return {
+    skills,
+    names,
+    tools,
+    owners,
+    ambient,
+    sources: ownSources.size ? new Layered(base.sources, ownSources) : base.sources,
+    warnings: base.warnings,
+    closures: new Map(),
+  };
 }
 
 function findCycle(skills: ReadonlyMap<string, Skill>): string[] | undefined {

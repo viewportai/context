@@ -471,7 +471,7 @@ export class Session {
       const builtins = this.#plan.builtins.map((b) => this.#builtinTool(b));
       const rest = [...this.registry.tools.keys()]
         .sort()
-        .map((n) => wrapTool(this.registry.tools.get(n) as Tool, this.guard));
+        .map((n) => wrapTool(recordedOnce(this.registry.tools.get(n) as Tool), this.guard));
       const list = Object.freeze([...builtins, ...rest]);
       this.#tools = { list, byName: new Map(list.map((t) => [t.name, t])) };
     }
@@ -821,6 +821,23 @@ export class Session {
     } as Tool;
     return unvalidated(raw);
   }
+}
+
+const RECORDED = new WeakMap<Tool, Tool>();
+
+/**
+ * A tool recorded by core once per tool object, so its argument parser (core compiles the JSON Schema) is built once
+ * per process, not once per session. Adapters rebuild a session on every step, and every tenant registry built with
+ * `extend` shares the pack's tool objects, so this is the hot path. Keyed by the immutable tool object: nothing
+ * per-session or per-tenant is cached (FOUNDATIONS 12.2).
+ */
+function recordedOnce(tool: Tool): Tool {
+  let r = RECORDED.get(tool);
+  if (!r) {
+    r = wrapTool(tool);
+    RECORDED.set(tool, r);
+  }
+  return r;
 }
 
 const CORE_RAW = Symbol.for("viewportai.tool.raw");

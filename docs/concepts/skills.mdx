@@ -65,3 +65,23 @@ errors, as the Agent Skills client guide recommends). `viewport-context lint` pr
 
 A skill is a value: it is content-hashed, and a session pins each loaded skill to its hash, so a skill edited while
 a conversation is running never silently rewrites that conversation's prompt.
+
+## Where skills come from
+
+Folders are the default source. Anything that can list skills is a source: an object with a `label` and an async
+`read()` returning parsed skills, raw `SKILL.md` text, or inline definitions, so skills can live in a database or
+object storage. Python sources may implement `read()`, `aread()` or both; use `aload_skills` for async ones.
+
+```yaml
+# A source, as data: what read() returns
+- { name: refunds, description: "Refund orders.", instructions: "...", tools: [issue_refund] }
+```
+
+## Many tenants, one pack
+
+Build the shared pack once, then give each tenant its own registry. `configure(...)` changes defaults (an allow list,
+a budget) and shares everything. `extend(...)` adds a tenant's own skills and tools on top of the pack: the pack's
+skills, tools and counts are shared by reference, only what is new is validated, and a tenant skill can require pack
+skills and bind pack tools. A tenant skill with a pack skill's name replaces it only with `on_conflict="last_wins"`.
+Caches are keyed on immutable skill and tool values, never on a tenant, so nothing leaks between tenants.
+`make bench` measures it: see [bench/TENANTS.md](https://github.com/viewportai/context/blob/main/bench/TENANTS.md).

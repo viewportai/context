@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-25",
+  "tenants": 50000,
+  "pack_versions": 3,
+  "pack_skills": 36,
+  "pack_tools": 154,
+  "live_sessions": 5000,
+  "heap_mb": 245.4,
+  "heap_kb_per_tenant": 5.02,
+  "build_us_per_tenant": 40.2,
+  "node": "v22.12.0"
+}

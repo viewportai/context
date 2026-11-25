@@ -254,6 +254,18 @@ class _Slot:
 _PLANS: WeakKeyDictionary[SkillRegistry, _Plan] = WeakKeyDictionary()
 _MATCHERS: WeakKeyDictionary[Skill, list[CompiledMatcher]] = WeakKeyDictionary()
 _GUARDED: WeakKeyDictionary[Tool[Any], Session] = WeakKeyDictionary()
+_RECORDED: WeakKeyDictionary[Tool[Any], Tool[Any]] = WeakKeyDictionary()
+
+
+def _recorded_once(tool: Tool[Any]) -> Tool[Any]:
+    """A tool recorded by core once per tool object, so a session rebuild (adapters rebuild one on every step) never
+    repeats per-tool setup, and every tenant registry built with ``extend`` shares the pack's recorded tools. Keyed by
+    the immutable tool object: nothing per-session or per-tenant is cached (FOUNDATIONS 12.2)."""
+    r = _RECORDED.get(tool)
+    if r is None:
+        r = wrap_tool(tool)
+        _RECORDED[tool] = r
+    return r
 
 
 def _fail(kind: str, message: str) -> ToolResult:
@@ -712,7 +724,9 @@ class Session:
         with self._lock:
             if self._tools is None:
                 builtins = [self._builtin_tool(b) for b in self._plan.builtins]
-                rest = [wrap_tool(self.registry.tools[n], self.guard) for n in sorted(self.registry.tools)]
+                rest = [
+                    wrap_tool(_recorded_once(self.registry.tools[n]), self.guard) for n in sorted(self.registry.tools)
+                ]
                 tools = [*builtins, *rest]
                 self._tools = (tools, {t.name: t for t in tools})
             return self._tools
