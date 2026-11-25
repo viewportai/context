@@ -1,0 +1,10 @@
+{
+  "name": "@viewportai/context-example-ai-sdk",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@viewportai/context": "workspace:*",
+    "@viewportai/core": "^0.1.0",
+    "ai": "7.0.181"
+  }
+}

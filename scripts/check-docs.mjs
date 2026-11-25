@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// make docs: keep README.md and docs/ honest (FOUNDATIONS 11).
+//
+// 1. Every TypeScript and Python snippet is real. Each non-blank line of a ```ts / ```python block must appear,
+//    whitespace-collapsed and trailing comments included, in an example of that language (examples/<lang>/**).
+//    Examples run under `make examples` and assert the values their comments claim, so a snippet cannot drift from
+//    what the code prints. Opt a block out with `<!-- docs-check: skip -->` (README) or `{/* docs-check: skip */}`
+//    (MDX) on the line before it, for shapes that are not code (types, config fragments); keep those rare.
+// 2. Relative links resolve to files in the repo.
+// 3. Every MDX page has a `title` and `description`; every page is listed in its folder's meta.json and every
+//    listed page exists; docs/index.mdx carries a status label.
+// 4. No em dashes anywhere in README, docs or examples.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, extname, join, relative, resolve } from "node:path";
+import { fail, log, repoRoot } from "./lib/proc.mjs";
+
+const problems = [];
+const rel = (p) => relative(repoRoot, p);
+
+function walk(dir, keep) {
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const name of readdirSync(dir).sort()) {
+    if (name === "node_modules" || name.startsWith(".")) continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...walk(p, keep));
+    else if (keep(p)) out.push(p);
+  }
+  return out;
+}
+
+const norm = (line) => line.trim().replace(/\s+/g, " ");
+const LANGS = { ts: "ts", typescript: "ts", python: "python", py: "python" };
+
+/** Every normalized line of every example file, per language. */
+const corpus = { ts: new Set(), python: new Set() };
+for (const lang of ["ts", "python"]) {
+  const ext = lang === "ts" ? ".ts" : ".py";
+  for (const f of walk(join(repoRoot, "examples", lang), (p) => extname(p) === ext)) {
+    for (const line of readFileSync(f, "utf8").split("\n")) corpus[lang].add(norm(line));
+  }
+}
+
+const docs = [join(repoRoot, "README.md"), ...walk(join(repoRoot, "docs"), (p) => /\.mdx?$/.test(p))];
+let snippets = 0;
+let skipped = 0;
+
+for (const file of docs) {
+  if (!existsSync(file)) {
+    problems.push(`${rel(file)} is missing`);
+    continue;
+  }
+  const text = readFileSync(file, "utf8");
+  const lines = text.split("\n");
+  if (text.includes("—")) problems.push(`${rel(file)}: contains an em dash`);
+
+  // 1. Snippets.
+  for (let i = 0; i < lines.length; i++) {
+    const open = /^(\s*)```(\w+)?(.*)$/.exec(lines[i]);
+    if (!open) continue;
+    let end = i + 1;
+    while (end < lines.length && !/^\s*```\s*$/.test(lines[end])) end++;
+    const lang = LANGS[open[2] ?? ""];
+    const prev = norm(lines[i - 1] ?? "");
+    const skip = /docs-check: skip/.test(prev);
+    if (lang && skip) skipped++;
+    if (lang && !skip) {
+      snippets++;
+      for (let j = i + 1; j < end; j++) {
+        const l = norm(lines[j]);
+        if (l && !corpus[lang].has(l)) problems.push(`${rel(file)}:${j + 1}: not in any ${lang} example: ${l}`);
+      }
+    }
+    i = end;
+  }
+
+  // 2. Relative links (markdown links and href attributes), ignoring anchors and URLs.
+  for (const m of text.matchAll(/\]\(([^)\s]+)\)|href="([^"]+)"/g)) {
+    const target = (m[1] ?? m[2] ?? "").split("#")[0];
+    if (!target || /^[a-z]+:/i.test(target) || target.startsWith("/")) continue;
+    const base = resolve(dirname(file), target);
+    if (![base, `${base}.mdx`, `${base}.md`, join(base, "index.mdx")].some((p) => existsSync(p))) {
+      problems.push(`${rel(file)}: broken link ${target}`);
+    }
+  }
+
+  // 3. Frontmatter.
+  if (file.endsWith(".mdx")) {
+    const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+    for (const key of ["title", "description"]) {
+      if (!new RegExp(`^${key}: \\S`, "m").test(fm)) problems.push(`${rel(file)}: frontmatter needs ${key}`);
+    }
+  }
+}
+
+// 3. meta.json files list exactly the pages in their folder.
+for (const meta of walk(join(repoRoot, "docs"), (p) => p.endsWith("meta.json"))) {
+  const dir = dirname(meta);
+  const listed = (JSON.parse(readFileSync(meta, "utf8")).pages ?? []).filter((p) => !p.startsWith("---"));
+  for (const page of listed) {
+    if (![join(dir, `${page}.mdx`), join(dir, page, "meta.json")].some((p) => existsSync(p))) {
+      problems.push(`${rel(meta)}: lists ${page}, which does not exist`);
+    }
+  }
+  for (const name of readdirSync(dir)) {
+    const page = name.endsWith(".mdx") ? name.slice(0, -4) : statSync(join(dir, name)).isDirectory() ? name : null;
+    if (page && !listed.includes(page)) problems.push(`${rel(meta)}: does not list ${page}`);
+  }
+}
+const index = join(repoRoot, "docs", "index.mdx");
+if (existsSync(index) && !/\b(Available|Beta|In development|Planned)\b/.test(readFileSync(index, "utf8"))) {
+  problems.push("docs/index.mdx: needs a status label (Available, Beta, In development, Planned)");
+}
+
+// 4. Examples carry no em dashes either.
+for (const f of walk(join(repoRoot, "examples"), (p) => /\.(ts|py|md)$/.test(p))) {
+  if (readFileSync(f, "utf8").includes("—")) problems.push(`${rel(f)}: contains an em dash`);
+}
+
+if (problems.length) {
+  fail(`docs FAILED (${snippets} snippets checked, ${skipped} skipped):`);
+  for (const p of problems) fail(`  - ${p}`);
+  process.exit(1);
+}
+log(`docs OK (${docs.length} files, ${snippets} snippets checked against examples, ${skipped} skipped)`);

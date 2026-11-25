@@ -1,0 +1,11 @@
+{
+  "name": "@viewportai/context-example-openai-agents",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@viewportai/context": "workspace:*",
+    "@viewportai/core": "^0.1.0",
+    "@openai/agents": "0.22.0",
+    "zod": "4.6.7"
+  }
+}

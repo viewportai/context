@@ -1045,6 +1045,32 @@ Reasons: exact budgets and coherent binding, found while hardening the TS engine
   (default 50, orders truncation and dropping of turn extras).
 - Skill names stay ASCII (`[a-z0-9-]`, the schema rule); the NFKC Unicode note in 4.4 is not adopted in 0.1.
 
+### Adapter amendments (build, 2026-11-25, TypeScript)
+
+Reasons: what the installed SDKs actually allow (read from their type definitions), and binding that holds without
+trusting the framework. Each is covered by adapter tests against the real SDK.
+- `openai-agents`: `withSkills(skills, agent, { sessionFrom? })`. The option returns a `Session` (not a
+  `SessionState`, as `state_from` did in section 8), because the run context holds the live session across turns.
+  Bindable tools are declared in skill-listing order (the runner sends enabled tools in declaration order). Routers
+  and input triggers need `await session.prepare(input)` before `run()`; the SDK has no per-run input hook.
+- `claude-agent-sdk`: `withSkills(skills, { session?, systemPrompt?, hooks?, serverName? })` returns
+  `{ session, options, servers, attach(query), refresh(), settled() }`, one per conversation. load_skill lives on an
+  always-loaded `skills` server; each skill's tools on `skill-<name>`. `attach()` disables unloaded skill servers and
+  load_skill enables them (`toggleMcpServer`). Enforcement is a `PreToolUse` hook (not `canUseTool`, which would
+  change permission behavior for every other tool) that only judges tools of in-process servers this host registered
+  (`mcp_server.source === "sdk"`), plus the session guard in every handler. Tool schemas go through
+  `z.fromJSONSchema` because the SDK takes zod shapes.
+- `anthropic` and `openai` subpaths are host-loop helpers: `withSkills(skills, renderOptions)` returns
+  `{ request(messages), toolResults(messages), session(messages) }`. The session is rebuilt from the conversation
+  each call; pending calls run in order on a session rebuilt from the messages before them; router and trigger loads
+  are remembered per conversation array (keyed by its first message object) or passed as `state`.
+- `session.call(name, args, { attributes })`: adapters pass the framework's call details through to tools converted
+  with their `coreTools`.
+- Renderer fix: under `expose: "allowed"` the OpenAI tools array is ordered independently of load order (stable
+  tools, then all others by name), so a load never changes the cached prefix. Conformance vectors regenerated.
+- Deferred to 0.2: `mastra` (needs session identification inside tool execution and a parser for its message
+  format) and a `gemini` subpath (no slug in FOUNDATIONS; `renderGemini` stays on the root export).
+
 ## Build status
 
 Resume from here after a restart. Checked items are committed.
@@ -1052,7 +1078,7 @@ Resume from here after a restart. Checked items are committed.
 - [x] Design approved (api-designer), aligned with core APIs
 - [x] TS core green: registry, skill parsing, sources, session, prompt, renderers, estimator, testing helpers
 - [x] TS core hardening: coverage >= 90%, `prompt.dropped`, CLI, otel, counters, config file, conformance vectors (103 cases)
-- [ ] TS adapters: ai-sdk, langgraph, claude-agent-sdk, openai-agents, mastra, anthropic, openai, gemini, otel
+- [x] TS adapters: ai-sdk, langgraph, claude-agent-sdk, openai-agents, anthropic, openai, otel (mastra, gemini deferred to 0.2)
 - [ ] Python core port (parity with TS, conformance green)
 - [ ] Python adapters: langgraph, claude_agent_sdk, openai_agents, pydantic_ai, anthropic, openai
 - [ ] Conformance runner (`make conformance`) both languages
