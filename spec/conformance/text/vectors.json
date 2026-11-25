@@ -1,0 +1,129 @@
+{
+ "description": "Text rules: first sentence (catalog shortening), normalization, and truncation at paragraph boundaries.",
+ "cases": [
+  {
+   "id": "first-sentence-simple",
+   "input": {
+    "fn": "first_sentence",
+    "text": "Refund orders. Use when asked."
+   },
+   "expect": "Refund orders."
+  },
+  {
+   "id": "first-sentence-none",
+   "input": {
+    "fn": "first_sentence",
+    "text": "No terminal punctuation"
+   },
+   "expect": "No terminal punctuation"
+  },
+  {
+   "id": "first-sentence-decimal",
+   "input": {
+    "fn": "first_sentence",
+    "text": "Costs $4.50 each! Really."
+   },
+   "expect": "Costs $4.50 each!"
+  },
+  {
+   "id": "first-sentence-question-end",
+   "input": {
+    "fn": "first_sentence",
+    "text": "What is this?"
+   },
+   "expect": "What is this?"
+  },
+  {
+   "id": "first-sentence-newline",
+   "input": {
+    "fn": "first_sentence",
+    "text": "Line one.\nLine two."
+   },
+   "expect": "Line one."
+  },
+  {
+   "id": "first-sentence-nbsp-is-not-space",
+   "input": {
+    "fn": "first_sentence",
+    "text": "A. B. C."
+   },
+   "expect": "A. B."
+  },
+  {
+   "id": "normalize",
+   "input": {
+    "fn": "normalize",
+    "text": "\r\n\n  a  \r\n\tb\t\r\rc  \n\n"
+   },
+   "expect": "  a\n\tb\n\nc  "
+  },
+  {
+   "id": "normalize-empty",
+   "input": {
+    "fn": "normalize",
+    "text": " \n\t\n"
+   },
+   "expect": ""
+  },
+  {
+   "id": "truncate-fits",
+   "input": {
+    "fn": "truncate",
+    "text": "short text",
+    "cap": 50,
+    "counter": "estimate"
+   },
+   "expect": "short text"
+  },
+  {
+   "id": "truncate-paragraphs",
+   "input": {
+    "fn": "truncate",
+    "text": "Paragraph 0 explains step 0 of the process in plain words.\n\nParagraph 1 explains step 1 of the process in plain words.\n\nParagraph 2 explains step 2 of the process in plain words.\n\nParagraph 3 explains step 3 of the process in plain words.\n\nParagraph 4 explains step 4 of the process in plain words.\n\nParagraph 5 explains step 5 of the process in plain words.\n\nParagraph 6 explains step 6 of the process in plain words.\n\nParagraph 7 explains step 7 of the process in plain words.\n\nParagraph 8 explains step 8 of the process in plain words.\n\nParagraph 9 explains step 9 of the process in plain words.\n\nParagraph 10 explains step 10 of the process in plain words.\n\nParagraph 11 explains step 11 of the process in plain words.\n\nParagraph 12 explains step 12 of the process in plain words.\n\nParagraph 13 explains step 13 of the process in plain words.\n\nParagraph 14 explains step 14 of the process in plain words.\n\nParagraph 15 explains step 15 of the process in plain words.\n\nParagraph 16 explains step 16 of the process in plain words.\n\nParagraph 17 explains step 17 of the process in plain words.\n\nParagraph 18 explains step 18 of the process in plain words.\n\nParagraph 19 explains step 19 of the process in plain words.\n\nParagraph 20 explains step 20 of the process in plain words.\n\nParagraph 21 explains step 21 of the process in plain words.\n\nParagraph 22 explains step 22 of the process in plain words.\n\nParagraph 23 explains step 23 of the process in plain words.\n\nParagraph 24 explains step 24 of the process in plain words.\n\nParagraph 25 explains step 25 of the process in plain words.\n\nParagraph 26 explains step 26 of the process in plain words.\n\nParagraph 27 explains step 27 of the process in plain words.\n\nParagraph 28 explains step 28 of the process in plain words.\n\nParagraph 29 explains step 29 of the process in plain words.",
+    "cap": 120,
+    "counter": "estimate"
+   },
+   "expect": "Paragraph 0 explains step 0 of the process in plain words.\n\nParagraph 1 explains step 1 of the process in plain words.\n\nParagraph 2 explains step 2 of the process in plain words.\n\nParagraph 3 explains step 3 of the process in plain words.\n\nParagraph 4 explains step 4 of the process in plain words.\n\nParagraph 5 explains step 5 of the process in plain words.\n\nParagraph 6 explains step 6 of the process in plain words.\n\n[truncated 346 tokens]"
+  },
+  {
+   "id": "truncate-words",
+   "input": {
+    "fn": "truncate",
+    "text": "Paragraph 0 explains step 0 of the process in plain words.\n\nParagraph 1 explains step 1 of the process in plain words.\n\nParagraph 2 explains step 2 of the process in plain words.\n\nParagraph 3 explains step 3 of the process in plain words.\n\nParagraph 4 explains step 4 of the process in plain words.\n\nParagraph 5 explains step 5 of the process in plain words.\n\nParagraph 6 explains step 6 of the process in plain words.\n\nParagraph 7 explains step 7 of the process in plain words.\n\nParagraph 8 explains step 8 of the process in plain words.\n\nParagraph 9 explains step 9 of the process in plain words.\n\nParagraph 10 explains step 10 of the process in plain words.\n\nParagraph 11 explains step 11 of the process in plain words.\n\nParagraph 12 explains step 12 of the process in plain words.\n\nParagraph 13 explains step 13 of the process in plain words.\n\nParagraph 14 explains step 14 of the process in plain words.\n\nParagraph 15 explains step 15 of the process in plain words.\n\nParagraph 16 explains step 16 of the process in plain words.\n\nParagraph 17 explains step 17 of the process in plain words.\n\nParagraph 18 explains step 18 of the process in plain words.\n\nParagraph 19 explains step 19 of the process in plain words.\n\nParagraph 20 explains step 20 of the process in plain words.\n\nParagraph 21 explains step 21 of the process in plain words.\n\nParagraph 22 explains step 22 of the process in plain words.\n\nParagraph 23 explains step 23 of the process in plain words.\n\nParagraph 24 explains step 24 of the process in plain words.\n\nParagraph 25 explains step 25 of the process in plain words.\n\nParagraph 26 explains step 26 of the process in plain words.\n\nParagraph 27 explains step 27 of the process in plain words.\n\nParagraph 28 explains step 28 of the process in plain words.\n\nParagraph 29 explains step 29 of the process in plain words.",
+    "cap": 60,
+    "counter": "words"
+   },
+   "expect": "Paragraph 0 explains step 0 of the process in plain words.\n\nParagraph 1 explains step 1 of the process in plain words.\n\nParagraph 2 explains step 2 of the process in plain words.\n\nParagraph 3 explains step 3 of the process in plain words.\n\n[truncated 286 tokens]"
+  },
+  {
+   "id": "truncate-no-paragraph",
+   "input": {
+    "fn": "truncate",
+    "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+    "cap": 40,
+    "counter": "words"
+   },
+   "expect": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word\n\n[truncated 172 tokens]"
+  },
+  {
+   "id": "truncate-tiny-cap",
+   "input": {
+    "fn": "truncate",
+    "text": "Paragraph 0 explains step 0 of the process in plain words.\n\nParagraph 1 explains step 1 of the process in plain words.\n\nParagraph 2 explains step 2 of the process in plain words.\n\nParagraph 3 explains step 3 of the process in plain words.\n\nParagraph 4 explains step 4 of the process in plain words.\n\nParagraph 5 explains step 5 of the process in plain words.\n\nParagraph 6 explains step 6 of the process in plain words.\n\nParagraph 7 explains step 7 of the process in plain words.\n\nParagraph 8 explains step 8 of the process in plain words.\n\nParagraph 9 explains step 9 of the process in plain words.\n\nParagraph 10 explains step 10 of the process in plain words.\n\nParagraph 11 explains step 11 of the process in plain words.\n\nParagraph 12 explains step 12 of the process in plain words.\n\nParagraph 13 explains step 13 of the process in plain words.\n\nParagraph 14 explains step 14 of the process in plain words.\n\nParagraph 15 explains step 15 of the process in plain words.\n\nParagraph 16 explains step 16 of the process in plain words.\n\nParagraph 17 explains step 17 of the process in plain words.\n\nParagraph 18 explains step 18 of the process in plain words.\n\nParagraph 19 explains step 19 of the process in plain words.\n\nParagraph 20 explains step 20 of the process in plain words.\n\nParagraph 21 explains step 21 of the process in plain words.\n\nParagraph 22 explains step 22 of the process in plain words.\n\nParagraph 23 explains step 23 of the process in plain words.\n\nParagraph 24 explains step 24 of the process in plain words.\n\nParagraph 25 explains step 25 of the process in plain words.\n\nParagraph 26 explains step 26 of the process in plain words.\n\nParagraph 27 explains step 27 of the process in plain words.\n\nParagraph 28 explains step 28 of the process in plain words.\n\nParagraph 29 explains step 29 of the process in plain words.",
+    "cap": 5,
+    "counter": "estimate"
+   },
+   "expect": "[truncated 452 tokens]"
+  },
+  {
+   "id": "truncate-unicode",
+   "input": {
+    "fn": "truncate",
+    "text": "日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。\n\n😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji 😀 emoji ",
+    "cap": 80,
+    "counter": "estimate"
+   },
+   "expect": "日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語のテキスト。日本語\n\n[truncated 538 tokens]"
+  }
+ ]
+}

@@ -1,0 +1,248 @@
+import { SpecError, trace, wrapTool } from "@viewportai/core";
+import { describe, expect, it } from "vitest";
+import {
+  ContextError,
+  defineSkill,
+  inline,
+  loadSkills,
+  type SessionState,
+  SkillNotFound,
+  SkillRegistry,
+  type Tool,
+} from "../src/index.js";
+import { fakeSkills, fakeTool, wordCounter } from "../src/testing/index.js";
+import { TOOLS } from "./helpers.js";
+
+const registry = (opts: ConstructorParameters<typeof SkillRegistry>[1] = {}) =>
+  new SkillRegistry(
+    [
+      defineSkill({
+        name: "orders",
+        description: "Look up orders.",
+        instructions: "Look up first.",
+        tools: ["lookup_order"],
+      }),
+      defineSkill({
+        name: "refunds",
+        description: "Refunds.",
+        instructions: "Refund carefully.",
+        tools: ["issue_refund"],
+        requires: ["orders"],
+      }),
+      defineSkill({ name: "docs", description: "Docs.", instructions: "Cite.", tools: ["search_docs", "draft_reply"] }),
+      defineSkill({ name: "voice", description: "Tone.", instructions: "Be kind.", loading: "always" }),
+    ],
+    { tools: TOOLS, counter: wordCounter(), ...opts },
+  );
+
+describe("guard and recording", () => {
+  it("records every call as one core tool_call, refused calls with an error", async () => {
+    const s = registry().session();
+    const { trajectory } = await trace(async () => {
+      await s.call("search_docs", { query: "x" }, { callId: "c1" });
+      await s.call("load_skill", { name: "docs" }, { callId: "c2" });
+      await s.call("search_docs", { query: "x" }, { callId: "c3" });
+    });
+    const calls = trajectory.events.filter((e) => e.type === "tool_call") as unknown as Array<Record<string, unknown>>;
+    expect(
+      calls.map((c) => [c.tool_name, c.call_id, (c.error as { type?: string } | undefined)?.type ?? null]),
+    ).toEqual([
+      ["search_docs", "c1", "context.tool_not_loaded"],
+      ["load_skill", "c2", null],
+      ["search_docs", "c3", null],
+    ]);
+    const load = trajectory.events.find((e) => e.type === "skill_load") as unknown as Record<string, unknown>;
+    expect(load.parent_id).toBe(calls[1]?.id);
+  });
+
+  it("composes with other middlewares and passes foreign tools through", async () => {
+    const s = registry().session();
+    const foreign = fakeTool("not_in_registry");
+    expect(s.guard(foreign)).toBe(foreign);
+    const order: string[] = [];
+    const audit = (t: Tool) => ({
+      ...t,
+      execute: async (a: never, c: never) => {
+        order.push(`audit:${t.name}`);
+        return t.execute(a, c);
+      },
+    });
+    const tool = wrapTool(TOOLS[2] as Tool, s.guard, audit);
+    await expect(tool.execute({ query: "q" })).rejects.toThrow(/Load the docs skill first/);
+    expect(order).toEqual([]);
+    s.load("docs");
+    await tool.execute({ query: "q" });
+    expect(order).toEqual(["audit:search_docs"]);
+    const g = s.guard(TOOLS[0] as never);
+    expect(s.guard(g)).toBe(g);
+  });
+
+  it("returns tool errors as values with core ErrorInfo", async () => {
+    const boom = { ...fakeTool("boom"), execute: async () => Promise.reject(new TypeError("bad input")) };
+    const r = fakeSkills(
+      { x: { description: "X.", tools: ["boom", "weird"] } },
+      { tools: [boom, { ...fakeTool("weird"), execute: async () => 1n } as never] },
+    ).session();
+    r.load("x");
+    expect(await r.call("boom")).toMatchObject({
+      ok: false,
+      refused: false,
+      content: "Error: bad input",
+      error: { type: "TypeError", message: "bad input" },
+    });
+    expect((await r.call("weird")).content).toBe("1");
+    const ok = await r.call("boom", {}, { signal: new AbortController().signal, sink: () => {} });
+    expect(ok.ok).toBe(false);
+  });
+});
+
+describe("loading rules", () => {
+  it("unloads dependencies with their requester and refuses unsafe unloads", () => {
+    const s = registry().session();
+    s.load("refunds");
+    expect(() => s.unload("orders")).toThrow(/refunds requires it/);
+    expect(() => s.unload("voice")).toThrow(ContextError);
+    expect(() => s.unload("nope")).toThrow(SkillNotFound);
+    expect(s.unload("refunds")).toBe(true);
+    expect(s.loadedNames).toEqual(["voice"]);
+    expect(s.unload("refunds")).toBe(false);
+  });
+
+  it("parallel calls in one turn apply in call order", async () => {
+    const s = registry().session();
+    const [a, b] = await Promise.all([
+      s.call("load_skill", { name: "orders" }),
+      s.call("lookup_order", { order_id: "A-1" }),
+    ]);
+    expect(a.ok && b.ok).toBe(true);
+  });
+
+  it("validates session options", () => {
+    expect(() => registry().session({ always: ["nope"] })).toThrow(SpecError);
+    expect(() => registry().configure({ catalogLimit: -1 })).toThrow(/catalogLimit/);
+    expect(() => registry().configure({ budget: -1 })).toThrow(/non-negative integer/);
+    expect(() => registry().configure({ budget: { sections: { x: 1.5 } } })).toThrow(/sections.x/);
+    expect(registry().session({ budget: undefined }).options.budget).toBeUndefined();
+  });
+
+  it("loads always skills' dependencies first, in the static tier", () => {
+    const r = new SkillRegistry([
+      defineSkill({ name: "a", description: "A.", requires: ["b"], loading: "always", priority: 10 }),
+      defineSkill({ name: "b", description: "B." }),
+      defineSkill({ name: "c", description: "C.", loading: "always" }),
+    ]);
+    const s = r.session();
+    expect(s.loaded.map((l) => [l.name, l.via, l.tier])).toEqual([
+      ["c", "always", "static"],
+      ["b", "requires", "static"],
+      ["a", "always", "static"],
+    ]);
+    expect(s.loadable).toEqual([]);
+    expect(s.builtinSchemas).toEqual([]);
+  });
+});
+
+describe("state", () => {
+  it("round-trips and rejects malformed state", () => {
+    const r = registry();
+    const s = r.session();
+    s.load("refunds");
+    const state: SessionState = JSON.parse(JSON.stringify(s.state));
+    expect(r.session({ state }).loadedNames).toEqual(s.loadedNames);
+    expect(() => r.session({ state: { v: 2, loaded: [] } as never })).toThrow(SpecError);
+    expect(() => r.session({ state: { v: 1, loaded: [{ name: "x" }] } as never })).toThrow(/session state/);
+  });
+
+  it("reports missing and stale skills after the registry changed", () => {
+    const s = registry().session({
+      state: {
+        v: 1,
+        loaded: [
+          { name: "gone", hash: "sha256:a", via: "model", turn: 0 },
+          { name: "docs", hash: "sha256:old", via: "model", turn: 3 },
+        ],
+      } as SessionState,
+    });
+    expect(s.missing).toEqual(["gone"]);
+    expect(s.stale).toEqual(["docs"]);
+    expect(s.loaded.find((l) => l.name === "docs")?.tier).toBe("transcript");
+  });
+});
+
+describe("events", () => {
+  it("surfaces listener and sink failures after delivering to both", () => {
+    const got: string[] = [];
+    const r = registry().configure({
+      onEvent: () => {
+        throw new Error("listener broke");
+      },
+      sink: (e) => got.push(e.type),
+    });
+    expect(() => r.session().prompt()).toThrow("listener broke");
+    expect(got).toEqual(["context_assembly"]);
+    const r2 = registry().configure({
+      sink: () => {
+        throw new Error("sink broke");
+      },
+      onEvent: (e) => got.push(e.type),
+    });
+    expect(() => r2.session().prompt()).toThrow("sink broke");
+    expect(got).toEqual(["context_assembly", "context_assembly"]);
+  });
+});
+
+describe("registry", () => {
+  it("lints: nondeterminism, length, unreachable skills, portability, and load warnings", async () => {
+    const r = await loadSkills(
+      inline([
+        defineSkill({ name: "a", description: "A.", instructions: `Today is {{ date }}.\n${"line\n".repeat(600)}` }),
+        defineSkill({ name: "b", description: "B.", requires: ["c"] }),
+        defineSkill({ name: "c", description: "C.", loading: "manual" }),
+        defineSkill({ name: "d", description: "D.", instructions: "word ".repeat(6000) }),
+      ]),
+      { instructions: `It is $\{now}.`, config: false, env: {} },
+    );
+    const codes = r.lint().map((i) => `${i.skill ?? "-"}:${i.code}`);
+    expect(codes).toEqual([
+      "-:context.nondeterministic",
+      "a:context.nondeterministic",
+      "a:context.skill_long",
+      "b:context.requires_manual",
+      "d:context.skill_long",
+    ]);
+  });
+
+  it("reports tool records, duplicates and ambient problems in one SpecError", () => {
+    const err = (() => {
+      try {
+        new SkillRegistry([defineSkill({ name: "a", description: "A.", tools: ["lookup_order"] })], {
+          tools: [TOOLS[0] as never, TOOLS[0] as never],
+          ambient: ["nope"],
+        });
+      } catch (e) {
+        return e as SpecError;
+      }
+    })();
+    expect(err?.issues.map((i) => i.code)).toEqual(expect.arrayContaining(["context.tool_invalid"]));
+    expect(err?.issues.some((i) => i.message.includes("passed twice"))).toBe(true);
+    expect(err?.issues.some((i) => i.message.includes("Ambient tool"))).toBe(true);
+  });
+
+  it("exposes tokens, tool owners, closure and digest", () => {
+    const r = registry();
+    expect(r.size).toBe(4);
+    expect(r.ownersOf("lookup_order")).toEqual(["orders"]);
+    expect(r.ownersOf("nope")).toEqual([]);
+    expect(r.tokens("refunds")).toEqual({ catalog: 2, instructions: 2, tools: 4 });
+    expect(() => r.toolTokens("nope")).toThrow(/Unknown tool/);
+    expect(r.closure("refunds")).toEqual(["orders", "refunds"]);
+    expect(r.digest).toMatch(/^sha256:/);
+    expect(r.has("orders")).toBe(true);
+    expect([...r].map((s) => s.name)).toEqual(r.names);
+  });
+
+  it("refuses resources from an inline source", async () => {
+    const r = new SkillRegistry([defineSkill({ name: "a", description: "A.", resources: ["x.md"] })]);
+    await expect(r.readResource("a", "x.md")).rejects.toThrow(/cannot read resources/);
+  });
+});

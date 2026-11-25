@@ -1,0 +1,2465 @@
+{
+ "description": "Rebuilding a session from a conversation in each provider's message shape: the replayed loads and calls.",
+ "cases": [
+  {
+   "id": "anthropic",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       },
+       {
+        "type": "tool_use",
+        "id": "t1",
+        "name": "load_skill",
+        "input": {
+         "name": "refunds"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "t1",
+        "content": "..."
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "t2",
+        "name": "issue_refund",
+        "input": {
+         "order_id": "A-1",
+         "amount": 1
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "requires",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "refunds",
+          "hash": "sha256:941ef907971e268dc0801189220b907b08b182b8f3ac7c3ba8928242d1eccaff",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "escalation",
+          "hash": "sha256:54a67d828b3cbcd40069184518b67e2d4e2ae337e0a83c5fa7f8bdb13afc476c",
+          "via": "trigger",
+          "tier": "session",
+          "turn": 0
+         }
+        ],
+        "called": [
+         "issue_refund"
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "requires",
+         "tier": "transcript",
+         "tokens": 25
+        },
+        {
+         "name": "refunds",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 44
+        },
+        {
+         "name": "escalation",
+         "via": "trigger",
+         "tier": "session",
+         "tokens": 20
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order",
+        "issue_refund"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "openai-chat",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+       {
+        "id": "c1",
+        "type": "function",
+        "function": {
+         "name": "load_skill",
+         "arguments": "{\"name\":\"docs\"}"
+        }
+       },
+       {
+        "id": "c2",
+        "type": "function",
+        "function": {
+         "name": "load_skill",
+         "arguments": "not json"
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "docs",
+          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "docs",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 46
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "openai-responses",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "type": "function_call",
+      "call_id": "r1",
+      "name": "load_skill",
+      "arguments": "{\"name\":\"orders\"}"
+     },
+     {
+      "type": "function_call_output",
+      "call_id": "r1",
+      "output": "..."
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 25
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "ai-sdk",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool-call",
+        "toolCallId": "a1",
+        "toolName": "load_skill",
+        "input": {
+         "name": "docs"
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "docs",
+          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "docs",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 46
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "langchain",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "ai",
+      "tool_calls": [
+       {
+        "id": "l1",
+        "name": "load_skill",
+        "args": {
+         "name": "refunds"
+        }
+       }
+      ]
+     },
+     {
+      "lc": 1,
+      "kwargs": {
+       "tool_calls": [
+        {
+         "id": "l2",
+         "name": "load_skill",
+         "args": {
+          "name": "docs"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "requires",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "refunds",
+          "hash": "sha256:941ef907971e268dc0801189220b907b08b182b8f3ac7c3ba8928242d1eccaff",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "docs",
+          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "requires",
+         "tier": "transcript",
+         "tokens": 25
+        },
+        {
+         "name": "refunds",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 44
+        },
+        {
+         "name": "docs",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 46
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order",
+        "issue_refund",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "pydantic-ai",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "kind": "response",
+      "parts": [
+       {
+        "part_kind": "tool-call",
+        "tool_name": "load_skill",
+        "tool_call_id": "p1",
+        "args": "{\"name\": \"orders\"}"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 25
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "ignores-unknown-and-disallowed",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "x1",
+        "name": "load_skill",
+        "input": {
+         "name": "admin"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "x2",
+        "name": "load_skill",
+        "input": {
+         "name": "nope"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "x3",
+        "name": "lookup_order",
+        "input": {
+         "order_id": "A"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "x4",
+        "name": "load_skill",
+        "input": {
+         "name": 5
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": []
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "dedupe-by-id-and-sync",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "d1",
+        "name": "load_skill",
+        "input": {
+         "name": "orders"
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "sync",
+      "messages": [
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "d1",
+          "name": "load_skill",
+          "input": {
+           "name": "orders"
+          }
+         },
+         {
+          "type": "tool_use",
+          "id": "d2",
+          "name": "lookup_order",
+          "input": {
+           "order_id": "A"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "call",
+      "tool": "load_skill",
+      "args": {
+       "name": "docs"
+      },
+      "call_id": "d3"
+     },
+     {
+      "op": "sync",
+      "messages": [
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "d3",
+          "name": "load_skill",
+          "input": {
+           "name": "docs"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "loaded": [
+        "voice",
+        "orders"
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order"
+       ]
+      },
+      "events": []
+     },
+     {
+      "output": {
+       "ok": true,
+       "refused": false,
+       "content": "<skill_content name=\"docs\">\nSearch before answering. Cite the article title.\n\n<skill_resources>\nreferences/faq.md\n</skill_resources>\n</skill_content>\n\nTools now available: search_docs, draft_reply.",
+       "load": {
+        "tokens": 165,
+        "tools": [
+         "search_docs",
+         "draft_reply"
+        ],
+        "also_loaded": [],
+        "evicted": [],
+        "message": null,
+        "status": "loaded",
+        "skill": "docs"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "docs",
+        "tools": [
+         "search_docs",
+         "draft_reply"
+        ],
+        "tokens": 165,
+        "via": "model",
+        "status": "loaded",
+        "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446"
+       }
+      ]
+     },
+     {
+      "output": {
+       "loaded": [
+        "voice",
+        "orders",
+        "docs"
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     },
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "docs",
+          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ],
+        "called": [
+         "lookup_order"
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 25
+        },
+        {
+         "name": "docs",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 46
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "replay-respects-budget",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ],
+      "budget": 560
+     }
+    },
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "b1",
+        "name": "load_skill",
+        "input": {
+         "name": "docs"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "b2",
+        "name": "load_skill",
+        "input": {
+         "name": "refunds"
+        }
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "docs",
+          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "docs",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 46
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "search_docs",
+        "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  }
+ ]
+}

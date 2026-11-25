@@ -1,0 +1,1044 @@
+{
+ "description": "SKILL.md (+ agents/viewport.yaml) parsing: the parsed skill with its content hash, or issues (path, code, line). Messages are not compared.",
+ "cases": [
+  {
+   "id": "minimal",
+   "input": {
+    "skill_md": "---\nname: refunds\ndescription: Refund orders.\n---\nDo the thing.\n",
+    "dir_name": "refunds",
+    "file": "skills/refunds/SKILL.md"
+   },
+   "expect": {
+    "skill": {
+     "name": "refunds",
+     "description": "Refund orders.",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "location": "skills/refunds/SKILL.md",
+     "hash": "sha256:04b7583fee1ea1696dfd134c3416ca5fb2fbd6f79db0334f8aa51ab4d1f4b34c"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "all-fields",
+   "input": {
+    "skill_md": "---\nname: refunds\ndescription: Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.\nlicense: Apache-2.0\ncompatibility: Needs network access.\nmetadata:\n  owner: support\n  tier: \"2\"\nallowed-tools: Read Grep\ntools: [lookup_order, issue_refund]\nrequires: [support-voice]\nloading: model\npriority: 70\nbudget: 900\nversion: \"1.2\"\ntriggers:\n  - input: { regex: \"\\\\b[A-Z]-\\\\d{4}\\\\b\" }\n  - tool_called: lookup_order\n---\n# Refunds\n\n1. Look up the order.\n2. Refunds over $100 need a human.\n",
+    "dir_name": "refunds",
+    "resources": [
+     "scripts/check.py",
+     "references/policy.md",
+     "assets/rates.csv"
+    ]
+   },
+   "expect": {
+    "skill": {
+     "name": "refunds",
+     "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+     "instructions": "# Refunds\n\n1. Look up the order.\n2. Refunds over $100 need a human.",
+     "tools": [
+      "lookup_order",
+      "issue_refund"
+     ],
+     "requires": [
+      "support-voice"
+     ],
+     "loading": "model",
+     "triggers": [
+      {
+       "input": {
+        "regex": "\\b[A-Z]-\\d{4}\\b"
+       }
+      },
+      {
+       "tool_called": "lookup_order"
+      }
+     ],
+     "priority": 70,
+     "metadata": {
+      "owner": "support",
+      "tier": "2"
+     },
+     "resources": [
+      "assets/rates.csv",
+      "references/policy.md",
+      "scripts/check.py"
+     ],
+     "scripts": [
+      "scripts/check.py"
+     ],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "license",
+      "compatibility",
+      "metadata",
+      "allowed-tools",
+      "tools",
+      "requires",
+      "loading",
+      "priority",
+      "budget",
+      "version",
+      "triggers"
+     ],
+     "budget": 900,
+     "version": "1.2",
+     "license": "Apache-2.0",
+     "compatibility": "Needs network access.",
+     "allowed_tools": "Read Grep",
+     "hash": "sha256:5868055239e8c8052355cbb5593f41ea32b5ee04c075dcb645083f3db1b0b01c"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "always-default-priority",
+   "input": {
+    "skill_md": "---\nname: voice\ndescription: Tone.\nloading: always\n---\nBe warm.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "voice",
+     "description": "Tone.",
+     "instructions": "Be warm.",
+     "tools": [],
+     "requires": [],
+     "loading": "always",
+     "triggers": [],
+     "priority": 90,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "loading"
+     ],
+     "hash": "sha256:c6a25a885036b02a7b743bd3f4cda514c58a7729e469b15fb917526820ca1601"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "crlf-and-trailing-space",
+   "input": {
+    "skill_md": "---\r\nname: a\r\ndescription: x  \r\n---\r\n\r\nline one  \r\nline two\t\r\n\r\n\r\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "line one\nline two",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:c4f6025eb43ef0828ce0c9bac5a59b33ceec118134d431e986c85ff9bfa03c46"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bom",
+   "input": {
+    "skill_md": "﻿---\nname: a\ndescription: x\n---\nbody\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "body",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:73caa8e3dd3833c8329953b6c1aafc0e90214e8e63900250a5f133fd1058420c"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "empty-body",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:1a4f956cbd47f5cdf6a52f9e9311e3e2a5e0b467a5853a1840363e39ed360ffa"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "no-trailing-newline",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:1a4f956cbd47f5cdf6a52f9e9311e3e2a5e0b467a5853a1840363e39ed360ffa"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "unicode-body",
+   "input": {
+    "skill_md": "---\nname: intl\ndescription: \"Grüße, 日本語, emoji 👍.\"\n---\nÜnïcödé ✓\n\n中文 段落\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "intl",
+     "description": "Grüße, 日本語, emoji 👍.",
+     "instructions": "Ünïcödé ✓\n\n中文 段落",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:4f327a7642a2e4c022595e88dc36fb77c744780d6acf5b2e5b444c0556bfd643"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "yes-is-a-string",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: yes\nversion: no\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "yes",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "version"
+     ],
+     "version": "no",
+     "hash": "sha256:1e1c0e683cea52fe0d098390a5e21c159ae1f4ee317c8d3affbcce55f6d16008"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "claude-code-keys",
+   "input": {
+    "skill_md": "---\nname: deploy\ndescription: Deploy the app.\ndisable-model-invocation: true\nwhen_to_use: deploys\nargument-hint: \"[env]\"\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "deploy",
+     "description": "Deploy the app.",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "manual",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {
+      "claude_code": {
+       "when_to_use": "deploys",
+       "argument-hint": "[env]",
+       "disable-model-invocation": true
+      }
+     },
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "disable-model-invocation",
+      "when_to_use",
+      "argument-hint"
+     ],
+     "hash": "sha256:6a808e16f5fd33b1f9cb7ce89a58fa23e367282b72df4098721c14adb642cf2f"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "claude-manual-but-explicit-loading",
+   "input": {
+    "skill_md": "---\nname: deploy\ndescription: x\ndisable-model-invocation: true\nloading: trigger\ntriggers: [{tool_called: t}]\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "deploy",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "trigger",
+     "triggers": [
+      {
+       "tool_called": "t"
+      }
+     ],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {
+      "claude_code": {
+       "disable-model-invocation": true
+      }
+     },
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "disable-model-invocation",
+      "loading",
+      "triggers"
+     ],
+     "hash": "sha256:bf881ee15309533a4794f402fb39cc0a25e89f4c08d77252d4ce7a70118c168f"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": "tools: [t]\nloading: router\npriority: 10\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [
+      "t"
+     ],
+     "requires": [],
+     "loading": "router",
+     "triggers": [],
+     "priority": 10,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:71f80d21a478f3bfbeb62af82754c2465fbd9641f13d8b9aef7d09b5906c9c95"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-hash-equals-frontmatter",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntools: [t]\nloading: router\npriority: 10\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [
+      "t"
+     ],
+     "requires": [],
+     "loading": "router",
+     "triggers": [],
+     "priority": 10,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "tools",
+      "loading",
+      "priority"
+     ],
+     "hash": "sha256:71f80d21a478f3bfbeb62af82754c2465fbd9641f13d8b9aef7d09b5906c9c95"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-empty",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": ""
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:ff045e0d26b743f7867c789e6b08820f510288bbc3520eb2b6d8e115695a7b07"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "missing-frontmatter",
+   "input": {
+    "skill_md": "# Just markdown\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.frontmatter_missing",
+      "line": 1
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "unclosed-frontmatter",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.frontmatter_missing",
+      "line": 1
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "empty-frontmatter",
+   "input": {
+    "skill_md": "---\n---\nbody\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.frontmatter_invalid",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "frontmatter-not-mapping",
+   "input": {
+    "skill_md": "---\n- a\n- b\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.frontmatter_invalid",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bad-yaml",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: [unclosed\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "duplicate-key",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\nname: b\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "duplicate_key",
+      "line": 4
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "merge-key",
+   "input": {
+    "skill_md": "---\nbase: &b {x: 1}\nname: a\ndescription: x\n<<: *b\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "[\"<<\"]",
+      "code": "merge_key",
+      "line": 5
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "missing-description",
+   "input": {
+    "skill_md": "---\nname: a\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "description",
+      "code": "required",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "missing-name",
+   "input": {
+    "skill_md": "---\ndescription: x\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "required",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bad-name-uppercase",
+   "input": {
+    "skill_md": "---\nname: Bad_Name\ndescription: x\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "pattern",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bad-name-double-hyphen",
+   "input": {
+    "skill_md": "---\nname: a--b\ndescription: x\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "pattern",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bad-name-leading-hyphen",
+   "input": {
+    "skill_md": "---\nname: -a\ndescription: x\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "pattern",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "name-too-long",
+   "input": {
+    "skill_md": "---\nname: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndescription: x\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "max_length",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "description-too-long",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "description",
+      "code": "max_length",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "name-mismatch",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "dir_name": "b"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "context.name_mismatch",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "unknown-key-suggestion",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntols: [t]\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "tols",
+      "code": "unknown_key",
+      "line": 4
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "wrong-types",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntools: lookup_order\npriority: 101\nloading: sometimes\nbudget: 0\nmetadata: {n: 1}\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "budget",
+      "code": "minimum",
+      "line": 7
+     },
+     {
+      "path": "loading",
+      "code": "enum",
+      "line": 6
+     },
+     {
+      "path": "metadata.n",
+      "code": "type",
+      "line": 8
+     },
+     {
+      "path": "priority",
+      "code": "maximum",
+      "line": 5
+     },
+     {
+      "path": "tools",
+      "code": "type",
+      "line": 4
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "duplicate-tools",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntools: [t, t]\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "tools",
+      "code": "unique_items",
+      "line": 4
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "trigger-bad-regex",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\nloading: trigger\ntriggers:\n  - input: { regex: \"(\" }\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "triggers[0].input.regex",
+      "code": "regex_invalid",
+      "line": 6
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "trigger-two-keys",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntriggers:\n  - { input: { equals: a }, tool_called: t }\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "triggers[0]",
+      "code": "max_properties",
+      "line": 5
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-conflict",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\ntools: [t]\n---\nDo the thing.\n",
+    "sidecar": "tools: [u]\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "tools",
+      "code": "context.field_conflict",
+      "line": 4
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-agent-skills-key",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": "name: a\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "name",
+      "code": "unknown_key",
+      "line": 1
+     },
+     {
+      "path": "name",
+      "code": "context.field_conflict",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-not-mapping",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": "- t\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.sidecar_invalid",
+      "line": 1
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "sidecar-bad-yaml",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": "tools: [\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 2
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "lenient-unknown-key-and-mismatch",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\nunknown_key: 1\npriority: 500\n---\nDo the thing.\n",
+    "dir_name": "b",
+    "strict": false
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "unknown_key",
+      "priority"
+     ],
+     "hash": "sha256:ff045e0d26b743f7867c789e6b08820f510288bbc3520eb2b6d8e115695a7b07"
+    },
+    "issues": [],
+    "warnings": [
+     {
+      "path": "priority",
+      "code": "maximum",
+      "line": 5
+     },
+     {
+      "path": "unknown_key",
+      "code": "unknown_key",
+      "line": 4
+     },
+     {
+      "path": "name",
+      "code": "context.name_mismatch",
+      "line": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "lenient-skips-missing-description",
+   "input": {
+    "skill_md": "---\nname: a\n---\nDo the thing.\n",
+    "strict": false
+   },
+   "expect": {
+    "issues": [],
+    "warnings": [
+     {
+      "path": "description",
+      "code": "required",
+      "line": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "lenient-skips-bad-yaml",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: [x\n---\nDo the thing.\n",
+    "strict": false
+   },
+   "expect": {
+    "issues": [],
+    "warnings": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "lenient-skips-missing-frontmatter",
+   "input": {
+    "skill_md": "body only\n",
+    "strict": false
+   },
+   "expect": {
+    "issues": [],
+    "warnings": [
+     {
+      "path": "",
+      "code": "context.frontmatter_missing",
+      "line": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "lenient-drops-bad-sidecar-key",
+   "input": {
+    "skill_md": "---\nname: a\ndescription: x\n---\nDo the thing.\n",
+    "sidecar": "tools: [t]\nloading: nope\n",
+    "strict": false
+   },
+   "expect": {
+    "skill": {
+     "name": "a",
+     "description": "x",
+     "instructions": "Do the thing.",
+     "tools": [
+      "t"
+     ],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:8a9bf526fc6ce7d0c807f36190857e9b2f0289be55074a055ed17012a7471abd"
+    },
+    "issues": [],
+    "warnings": [
+     {
+      "path": "loading",
+      "code": "enum",
+      "line": 2
+     }
+    ]
+   }
+  }
+ ]
+}

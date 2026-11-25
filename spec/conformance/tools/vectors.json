@@ -1,0 +1,151 @@
+{
+ "description": "Tool definition serialization: the counted text (stableJson), the jcsDigest of the schema, and tool token counts with the estimator and the word counter.",
+ "cases": [
+  {
+   "id": "simple",
+   "input": {
+    "tool": {
+     "name": "lookup_order",
+     "description": "Look up an order by id.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "order_id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "order_id"
+      ]
+     }
+    }
+   },
+   "expect": {
+    "text": "{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}",
+    "digest": "sha256:758cb247b8075dd5cf3eebe35a32a4aaffe6af1ecee4e86725c081e7c58b7a02",
+    "estimate": 65,
+    "words": 7
+   }
+  },
+  {
+   "id": "floats-and-key-order",
+   "input": {
+    "tool": {
+     "name": "issue_refund",
+     "description": "Refund an order.",
+     "input_schema": {
+      "type": "object",
+      "required": [
+       "order_id",
+       "amount"
+      ],
+      "properties": {
+       "order_id": {
+        "type": "string"
+       },
+       "amount": {
+        "type": "number",
+        "minimum": 0.5,
+        "maximum": 1e+21,
+        "multipleOf": 0.01
+       }
+      },
+      "additionalProperties": false
+     }
+    }
+   },
+   "expect": {
+    "text": "{\"description\":\"Refund an order.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"amount\":{\"maximum\":1e+21,\"minimum\":0.5,\"multipleOf\":0.01,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"}",
+    "digest": "sha256:53d1894da107075e75326556604376b33b8a57b83204eef8b9f8343e25c5adfb",
+    "estimate": 101,
+    "words": 4
+   }
+  },
+  {
+   "id": "no-description",
+   "input": {
+    "tool": {
+     "name": "ping",
+     "input_schema": {
+      "type": "object"
+     }
+    }
+   },
+   "expect": {
+    "text": "{\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"name\":\"ping\"}",
+    "digest": "sha256:d1188ac2941c5a475e1aea98f4f0bef785adafce1773dddd51edcdb636d5873b",
+    "estimate": 33,
+    "words": 1
+   }
+  },
+  {
+   "id": "unicode",
+   "input": {
+    "tool": {
+     "name": "translate",
+     "description": "Übersetze → 日本語 \"quoted\" \\ backslash\n newline",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "é\u0001 "
+       }
+      }
+     }
+    }
+   },
+   "expect": {
+    "text": "{\"description\":\"Übersetze → 日本語 \\\"quoted\\\" \\\\ backslash\\n newline\",\"input_schema\":{\"properties\":{\"text\":{\"description\":\"é\\u0001 \",\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"translate\"}",
+    "digest": "sha256:eb6dbc0cf876faffce81f849513ed542c047ad0d4b9ce3fdb43e385522d41985",
+    "estimate": 73,
+    "words": 8
+   }
+  },
+  {
+   "id": "nested",
+   "input": {
+    "tool": {
+     "name": "search",
+     "description": "Search.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "filters": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "b": {
+           "type": "integer",
+           "minimum": -1
+          },
+          "a": {
+           "enum": [
+            true,
+            null,
+            1.5,
+            "x"
+           ]
+          }
+         }
+        }
+       }
+      },
+      "$defs": {
+       "z": {},
+       "A": {},
+       "a": {}
+      }
+     }
+    }
+   },
+   "expect": {
+    "text": "{\"description\":\"Search.\",\"input_schema\":{\"$defs\":{\"A\":{},\"a\":{},\"z\":{}},\"properties\":{\"filters\":{\"items\":{\"properties\":{\"a\":{\"enum\":[true,null,1.5,\"x\"]},\"b\":{\"minimum\":-1,\"type\":\"integer\"}},\"type\":\"object\"},\"type\":\"array\"}},\"type\":\"object\"},\"name\":\"search\"}",
+    "digest": "sha256:139600f8cf77d2d284c423295f9ef3ba1fe12f9bdf445bdd34e36f1bf2b43691",
+    "estimate": 102,
+    "words": 2
+   }
+  }
+ ]
+}

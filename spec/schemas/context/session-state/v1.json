@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://getviewport.com/schemas/context/session-state/v1.json",
+  "title": "SessionState",
+  "description": "The persistable state of one Context session. A machine record: extra fields are accepted and preserved.",
+  "type": "object",
+  "required": ["v", "loaded"],
+  "properties": {
+    "v": { "const": 1 },
+    "registry": { "type": "string", "description": "Digest of the registry the state was produced with." },
+    "loaded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "hash", "via"],
+        "properties": {
+          "name": { "type": "string" },
+          "hash": { "type": "string", "description": "Content digest the session is pinned to." },
+          "via": { "enum": ["always", "model", "router", "trigger", "requires", "manual"] },
+          "turn": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "called": { "type": "array", "items": { "type": "string" }, "description": "Tool names called so far, for tool_called triggers." }
+  }
+}

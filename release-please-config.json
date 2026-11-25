@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": false,
+  "packages": {
+    "ts": { "release-type": "node", "package-name": "@viewportai/context" },
+    "python": { "release-type": "python", "package-name": "viewport-context" }
+  },
+  "plugins": [{ "type": "linked-versions", "groupName": "context", "components": ["@viewportai/context", "viewport-context"] }]
+}

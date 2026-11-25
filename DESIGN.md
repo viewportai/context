@@ -517,7 +517,11 @@ below the target model's minimum, because then caching silently does nothing.
    (oldest `session` load first). Catalog entries degrade before they disappear: descriptions shorten to the first
    sentence, then to name only, lowest priority first (the same idea Claude Code and Codex use for their skill lists).
 4. One rule for what is kept: the base instructions, `always` skills and `required=[...]` skills are never dropped;
-   `priority` orders everything else. If the kept set alone exceeds the budget, the prompt is returned with
+   `priority` orders everything else. Amendment (build, 2026-11-25): skill sections are never dropped at prompt time.
+   A skill's instructions and its tool binding must agree, and dropping a `session`-tier skill per request would both
+   break the cached prefix and leave its tools bound without their instructions. Skills enter and leave only through
+   `load` (budget-checked, `reject` or `evict`) and `unload`, so at prompt time only `turn` sections (truncated, then
+   dropped unless `truncate: false`) and catalog entries give way. If the kept set alone exceeds the budget, the prompt is returned with
    `budget.ok = false`. Python `prompt.raise_for_budget()` (the httpx idiom) and TS `prompt.throwIfOverBudget()` (the
    `AbortSignal.throwIfAborted()` idiom) raise `ContextBudgetExceeded` (code
    `context.budget_exceeded`) for hosts that want an exception.
@@ -1025,3 +1029,34 @@ None combines catalog budgets, cache-stable ordering, skill-scoped tool binding 
 | FOUNDATIONS 7 config missing | Section 7b: pyproject / `viewport.config.ts` / env keys, counters and routers registered by name |
 | Python sync-first loading versus "async first" | Kept, recorded as deviation 5 |
 | Claude Code's `disable-model-invocation` | Honored as `loading: manual` (3.4) |
+
+---
+
+## Amendments during build (2026-11-25)
+
+Reasons: exact budgets and coherent binding, found while hardening the TS engine. Conformance vectors pin all of them.
+- A model load returns one `<skill_content name="x">` block per skill with `<skill_resources>` nested inside it; the
+  budget counts exactly that block. `LoadResult.tokens` is new content plus newly visible tool schemas.
+- Load-time budget floor: base instructions, static skills, the catalog at name-only level, loaded content and
+  counted tools must fit `input_tokens` (the catalog can degrade at prompt time, so it is counted at its floor).
+- `allow` and `loading: manual` apply across the whole `requires` closure: a skill is loadable by the model only if
+  every skill it requires is too (or already static).
+- `Prompt.stableToolNames` (tools declared up front for the current expose mode) and `ExtraSection.priority`
+  (default 50, orders truncation and dropping of turn extras).
+- Skill names stay ASCII (`[a-z0-9-]`, the schema rule); the NFKC Unicode note in 4.4 is not adopted in 0.1.
+
+## Build status
+
+Resume from here after a restart. Checked items are committed.
+
+- [x] Design approved (api-designer), aligned with core APIs
+- [x] TS core green: registry, skill parsing, sources, session, prompt, renderers, estimator, testing helpers
+- [x] TS core hardening: coverage >= 90%, `prompt.dropped`, CLI, otel, counters, config file, conformance vectors (103 cases)
+- [ ] TS adapters: ai-sdk, langgraph, claude-agent-sdk, openai-agents, mastra, anthropic, openai, gemini, otel
+- [ ] Python core port (parity with TS, conformance green)
+- [ ] Python adapters: langgraph, claude_agent_sdk, openai_agents, pydantic_ai, anthropic, openai
+- [ ] Conformance runner (`make conformance`) both languages
+- [ ] Benchmark offline arm (`bench/run.py`), results committed, no headline number on the site
+- [ ] README, docs/ (index, quickstart, concepts, guides, reference), examples (no keys), CHANGELOG
+- [ ] `make check` green
+- [ ] Adversarial review clean

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://getviewport.com/schemas/context/skill-sidecar/v1.json",
+  "title": "SkillSidecar",
+  "description": "agents/viewport.yaml inside a skill directory: the Viewport fields, kept out of SKILL.md for strict Agent Skills consumers. A key set both here and in the frontmatter is an error.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "tools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "description": "Names of tools bound to this skill: visible and callable only while the skill is loaded."
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "description": "Skills loaded first, in this order."
+    },
+    "loading": {
+      "enum": ["always", "model", "router", "trigger", "manual"],
+      "description": "How the skill enters a session. Default model."
+    },
+    "triggers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/trigger" },
+      "description": "Conditions that load the skill (loading: trigger), also used as router hints."
+    },
+    "priority": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Eviction and truncation order for skills that are not required. Default 50." },
+    "budget": { "type": "integer", "minimum": 1, "description": "Maximum tokens for the instructions. Exceeding it is a load error." },
+    "version": { "type": "string", "minLength": 1, "description": "Free-form version label shown in events. Sessions pin the content hash." }
+  },
+  "$defs": {
+    "trigger": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "input": { "$ref": "https://getviewport.com/schemas/matcher/v1.json", "description": "Matcher evaluated against the user input text." },
+        "tool_called": { "type": "string", "minLength": 1, "description": "Fires after the named tool was called in this session." }
+      }
+    }
+  }
+}

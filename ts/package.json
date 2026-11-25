@@ -1,0 +1,147 @@
+{
+  "name": "@viewportai/context",
+  "version": "0.1.0",
+  "description": "Progressive skill loading, per-skill tool binding, context budgets and cache-friendly prompt assembly for any agent stack.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/viewportai/context",
+    "directory": "ts"
+  },
+  "homepage": "https://docs.getviewport.com/context",
+  "keywords": [
+    "agents",
+    "skills",
+    "agent-skills",
+    "context",
+    "prompt-caching",
+    "tools",
+    "llm"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "viewport-context": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk/index.d.ts",
+      "default": "./dist/ai-sdk/index.js"
+    },
+    "./langgraph": {
+      "types": "./dist/langgraph/index.d.ts",
+      "default": "./dist/langgraph/index.js"
+    },
+    "./claude-agent-sdk": {
+      "types": "./dist/claude-agent-sdk/index.d.ts",
+      "default": "./dist/claude-agent-sdk/index.js"
+    },
+    "./openai-agents": {
+      "types": "./dist/openai-agents/index.d.ts",
+      "default": "./dist/openai-agents/index.js"
+    },
+    "./mastra": {
+      "types": "./dist/mastra/index.d.ts",
+      "default": "./dist/mastra/index.js"
+    },
+    "./anthropic": {
+      "types": "./dist/anthropic/index.d.ts",
+      "default": "./dist/anthropic/index.js"
+    },
+    "./openai": {
+      "types": "./dist/openai/index.d.ts",
+      "default": "./dist/openai/index.js"
+    },
+    "./gemini": {
+      "types": "./dist/gemini/index.d.ts",
+      "default": "./dist/gemini/index.js"
+    },
+    "./otel": {
+      "types": "./dist/otel/index.d.ts",
+      "default": "./dist/otel/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@viewportai/core": "link:../../core/ts"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/claude-agent-sdk": ">=0.3.300",
+    "@langchain/core": ">=1.0.0",
+    "@mastra/core": ">=1.80.0",
+    "@openai/agents": ">=0.22.0",
+    "@opentelemetry/api": "^1.9.0",
+    "ai": ">=6.0.0",
+    "gpt-tokenizer": ">=4.0.0",
+    "langchain": ">=1.6.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/claude-agent-sdk": {
+      "optional": true
+    },
+    "@langchain/core": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
+    "@openai/agents": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "gpt-tokenizer": {
+      "optional": true
+    },
+    "langchain": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.108",
+    "@ai-sdk/provider": "4.0.39",
+    "@anthropic-ai/claude-agent-sdk": "0.3.332",
+    "@anthropic-ai/sdk": "1.14.0",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "2.6.9",
+    "@google/genai": "3.6.1",
+    "@langchain/core": "1.5.1",
+    "@langchain/langgraph": "1.7.5",
+    "@mastra/core": "1.86.0",
+    "@openai/agents": "0.22.0",
+    "@opentelemetry/api": "1.10.0",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "ai": "7.0.181",
+    "ajv": "8.20.0",
+    "gpt-tokenizer": "4.1.2",
+    "jiti": "2.7.0",
+    "langchain": "1.6.8",
+    "openai": "7.64.0",
+    "publint": "^0.3.25",
+    "tsup": "9.0.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
+}

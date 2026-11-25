@@ -1,0 +1,227 @@
+# Viewport Context benchmark tasks. Ground truth written 2026-11-25, before any measurement.
+#
+# skills:     the skills a competent agent must choose to load (1-3). Skills pulled in
+#             automatically through another skill's `requires` are not repeated here.
+# tool_calls: one plausible ordered trajectory of tool calls (corpus names, 1-6).
+#             Every call is bound by the listed skills or by the skills they require.
+version: 1
+tasks:
+  # Local git
+  - id: t01-commit-fix
+    input: "Commit the parser fix in ~/code/skillkit. Only the parser files, leave my scratch notes out."
+    skills: [repo-status-and-commit]
+    tool_calls: [git_status, git_diff_unstaged, git_add, git_diff_staged, git_commit]
+  - id: t02-what-changed
+    input: "What have I changed in /srv/app since my last commit? Just summarize, don't commit anything."
+    skills: [repo-status-and-commit]
+    tool_calls: [git_status, git_diff_unstaged, git_diff_staged]
+  - id: t03-unstage
+    input: "I accidentally staged the whole dist folder in ~/code/site. Unstage everything and stage only src/header.tsx."
+    skills: [repo-status-and-commit]
+    tool_calls: [git_reset, git_add, git_diff_staged]
+  - id: t04-when-dropped
+    input: "When did we drop Python 3.9 support in ~/code/fastlog, and who did it?"
+    skills: [repo-history]
+    tool_calls: [git_log, git_show]
+  - id: t05-branch-diff
+    input: "Summarize what the feat/streaming branch adds compared to main in ~/code/relay."
+    skills: [repo-history]
+    tool_calls: [git_diff]
+  - id: t06-tick-action-item
+    input: "In the Notion page 'Weekly sync, 2026-11-25', tick off Lee's runbook action item and add a callout under Decisions saying the freeze starts Dec 15."
+    skills: [notion-block-editing]
+    tool_calls: [API-post-search, API-get-block-children, API-update-a-block, API-patch-block-children]
+  - id: t07-new-branch
+    input: "Start a branch called fix/timeout-retry off main in ~/code/relay and switch to it."
+    skills: [branch-workflow]
+    tool_calls: [git_status, git_branch, git_create_branch, git_checkout]
+  - id: t08-ff-main
+    input: "Fast-forward main to feat/cli-flags in ~/code/relay, then tell me where origin points."
+    skills: [branch-workflow]
+    tool_calls: [git_status, git_checkout, git_merge, git_remote]
+  - id: t09-changelog
+    input: "Write the CHANGELOG entry for 0.5.0 in ~/code/skillkit covering everything since 0.4.0. The repo is acme/skillkit on GitHub."
+    skills: [changelog-drafting]
+    tool_calls: [git_log, list_pull_requests, read_text_file, edit_file]
+
+  # GitHub
+  - id: t10-triage-new
+    input: "Go through the newest 20 open issues in acme/skillkit, label them bug/feature/question and close obvious duplicates."
+    skills: [github-issue-triage]
+    tool_calls: [list_issues, get_issue, search_issues, add_issue_comment, update_issue]
+  - id: t11-ask-repro
+    input: "Issue #212 in acme/skillkit has no version info. Ask the reporter for it and add the needs-info label."
+    skills: [github-issue-triage]
+    tool_calls: [get_issue, add_issue_comment, update_issue]
+  - id: t12-file-bug
+    input: "File a bug in acme/skillkit: lint exits 0 when a skill is missing its description. Check it isn't already reported."
+    skills: [github-issue-filing]
+    tool_calls: [search_issues, create_issue]
+  - id: t13-review-pr
+    input: "Review PR 87 in acme/skillkit and request changes if the error handling is wrong."
+    skills: [pull-request-review]
+    tool_calls: [get_pull_request, get_pull_request_reviews, get_pull_request_files, get_file_contents, create_pull_request_review]
+  - id: t14-pr-why-blocked
+    input: "Why can't PR 91 in acme/skillkit be merged yet?"
+    skills: [pull-request-landing]
+    tool_calls: [get_pull_request, get_pull_request_status]
+  - id: t15-land-pr
+    input: "PR 91 in acme/skillkit is approved. Update it with main if needed and squash-merge it once checks pass."
+    skills: [pull-request-landing]
+    tool_calls: [get_pull_request, get_pull_request_status, update_pull_request_branch, get_pull_request_status, merge_pull_request]
+  - id: t16-docs-typo-pr
+    input: "Fix the typo 'recieve' in docs/quickstart.md in acme/skillkit and open a PR. I don't have it cloned."
+    skills: [github-remote-changes]
+    tool_calls: [get_file_contents, create_branch, create_or_update_file, create_pull_request]
+  - id: t17-usage-examples
+    input: "Find real-world examples of people calling zod's discriminatedUnion in TypeScript projects on GitHub and show me the common patterns."
+    skills: [github-repo-discovery]
+    tool_calls: [search_code, get_file_contents, get_file_contents]
+  - id: t18-new-repo
+    input: "Create a private repo called tide-notes with a README, an MIT license file and a Node .gitignore."
+    skills: [github-repo-bootstrap]
+    tool_calls: [create_repository, push_files]
+  - id: t19-review-and-reply-issue
+    input: "Review PR 95 in acme/skillkit. If it fixes issue #201, comment on the issue pointing to the PR, then post a one-line heads-up in #reviews on Slack."
+    skills: [pull-request-review, github-issue-triage, slack-posting]
+    tool_calls: [get_pull_request, get_pull_request_files, create_pull_request_review, add_issue_comment, slack_list_channels, slack_post_message]
+
+  # Files
+  - id: t20-find-config
+    input: "Where is the retry configuration in the project under ~/work/ingest? Show me the relevant lines."
+    skills: [file-exploration]
+    tool_calls: [list_allowed_directories, search_files, read_multiple_files]
+  - id: t21-big-folder
+    input: "What's taking up the most space in ~/work/ingest/data?"
+    skills: [file-exploration]
+    tool_calls: [list_directory_with_sizes]
+  - id: t22-bump-timeout
+    input: "Change timeout_seconds from 30 to 60 in ~/work/ingest/config.yaml."
+    skills: [file-editing]
+    tool_calls: [read_text_file, edit_file, edit_file]
+  - id: t23-append-log
+    input: "Add a line to ~/notes/decisions.md: 2026-11-25 chose SQLite for the default store."
+    skills: [file-editing]
+    tool_calls: [read_text_file, append_file]
+  - id: t24-sort-downloads
+    input: "Sort the PDFs in ~/Downloads into ~/Documents/Finance/2026 and ~/Documents/Manuals based on their names."
+    skills: [file-organization]
+    tool_calls: [list_directory, create_directory, create_directory, move_file, move_file]
+  - id: t25-look-at-image
+    input: "What does the chart in ~/work/reports/latency.png show?"
+    skills: [media-files]
+    tool_calls: [get_file_info, read_media_file]
+  - id: t26-new-module
+    input: "Create ~/work/ingest/src/retry/ with a backoff.ts that exports an exponential backoff helper, matching the style of src/http/client.ts."
+    skills: [file-exploration, file-editing]
+    tool_calls: [read_text_file, create_directory, write_file]
+
+  # Memory
+  - id: t27-remember
+    input: "Remember that Priya leads the billing migration and wants weekly written updates."
+    skills: [knowledge-graph-memory]
+    tool_calls: [search_nodes, create_entities, create_relations]
+  - id: t28-recall
+    input: "What do you know about the billing migration?"
+    skills: [knowledge-graph-memory]
+    tool_calls: [search_nodes, open_nodes]
+  - id: t29-forget-job
+    input: "Forget everything about my old employer, Northwind."
+    skills: [memory-maintenance]
+    tool_calls: [search_nodes, delete_entities, search_nodes]
+  - id: t30-memory-audit
+    input: "Show me everything you remember about me and fix anything that's out of date: I moved to Lisbon."
+    skills: [memory-maintenance]
+    tool_calls: [read_graph, open_nodes, delete_observations, add_observations]
+
+  # Reasoning, web, docs
+  - id: t31-plan-migration
+    input: "Think through how to migrate our job queue from Redis lists to Postgres with no downtime. Weigh the options and give me a plan."
+    skills: [structured-reasoning]
+    tool_calls: [sequentialthinking, sequentialthinking, sequentialthinking, sequentialthinking]
+  - id: t32-eol-check
+    input: "Is Node 20 still supported? When does it go end of life?"
+    skills: [web-research]
+    tool_calls: [brave_web_search, fetch]
+  - id: t33-docs-zod
+    input: "How do I define a discriminated union in Zod 4? Give me a short example."
+    skills: [library-docs-lookup]
+    tool_calls: [resolve-library-id, query-docs]
+  - id: t34-research-to-notion
+    input: "Research the current pricing of the three biggest managed Postgres providers and write a comparison page in Notion under 'Infra decisions'."
+    skills: [web-research, notion-page-writing]
+    tool_calls: [brave_web_search, fetch, fetch, API-post-search, API-post-page]
+
+  # Places, routes, time
+  - id: t35-cafe
+    input: "Find a quiet cafe with wifi near Union Square in Manhattan for a 2pm call today."
+    skills: [places-lookup]
+    tool_calls: [maps_geocode, maps_search_places, maps_place_details]
+  - id: t36-meetup
+    input: "Three of us are in Brooklyn Heights, Astoria and the Lower East Side. Which of Williamsburg, Midtown or Long Island City is fairest for dinner by subway?"
+    skills: [route-planning]
+    tool_calls: [maps_distance_matrix]
+  - id: t37-meeting-slot
+    input: "Find a 1-hour slot this week that works for New York, London and Bangalore during working hours."
+    skills: [timezone-scheduling]
+    tool_calls: [get_current_time, convert_time, convert_time]
+  - id: t38-log-window
+    input: "What was the UTC timestamp 36 hours ago? I need it for a log query."
+    skills: [timezone-scheduling]
+    tool_calls: [get_time_ago]
+  - id: t39-bike-route
+    input: "Plan a bike route from Prospect Park to the Brooklyn Bridge and tell me how hilly it is."
+    skills: [route-planning]
+    tool_calls: [maps_directions, maps_elevation]
+
+  # Browser
+  - id: t40-pricing-free-tier
+    input: "Open example-shop.test/pricing and tell me what the free tier includes."
+    skills: [browser-navigation]
+    tool_calls: [browser_navigate, browser_wait_for, browser_find]
+  - id: t41-checkout-test
+    input: "Run through guest checkout on staging.example-shop.test with a blue mug and the sandbox test card, and tell me if the order confirmation shows the right total."
+    skills: [browser-checkout-testing]
+    tool_calls: [browser_navigate, browser_type, browser_click, browser_fill_form, browser_click, browser_wait_for]
+  - id: t42-save-broken
+    input: "The Save button on staging.example-shop.test/settings does nothing. Figure out why."
+    skills: [browser-debugging, browser-checkout-testing]
+    tool_calls: [browser_navigate, browser_click, browser_console_messages, browser_network_requests, browser_evaluate]
+  - id: t43-responsive
+    input: "Check the landing page at localhost:3000 on phone, tablet and desktop widths, in dark mode too, and list layout bugs."
+    skills: [visual-qa]
+    tool_calls: [browser_navigate, browser_resize, browser_take_screenshot, browser_emulate_media, browser_take_screenshot]
+  - id: t44-signup-errors
+    input: "On localhost:3000/signup, submit the form empty and with a bad email, and tell me if the errors are clear. Also check the console for errors."
+    skills: [browser-checkout-testing, browser-debugging]
+    tool_calls: [browser_navigate, browser_click, browser_snapshot, browser_type, browser_click, browser_console_messages]
+
+  # Slack
+  - id: t45-catchup
+    input: "What did I miss in #payments since Monday? Anything for me?"
+    skills: [slack-catchup]
+    tool_calls: [slack_list_channels, slack_get_channel_history, slack_get_thread_replies, slack_get_users]
+  - id: t46-reply-thread
+    input: "Reply in Lee's thread in #payments that the retry limit can go to 5 starting Monday, and add a checkmark to his message."
+    skills: [slack-posting]
+    tool_calls: [slack_list_channels, slack_get_channel_history, slack_reply_to_thread, slack_add_reaction]
+  - id: t47-deploy-note
+    input: "Post to #deploys that billing-api 4.2.0 is at 10% canary with flat errors and goes to 50% at 20:00 UTC (give the New York time too), and update the release page in Notion with the same status."
+    skills: [slack-posting, notion-page-writing, timezone-scheduling]
+    tool_calls: [convert_time, slack_list_channels, slack_post_message, API-post-search, API-retrieve-page-markdown, API-update-page-markdown]
+
+  # Notion
+  - id: t48-overdue
+    input: "Which tasks in the Engineering Tasks database are overdue and not done? Group them by owner."
+    skills: [notion-database-queries, notion-comments-and-people]
+    tool_calls: [API-post-search, API-retrieve-a-database, API-retrieve-a-data-source, API-query-data-source, API-get-users]
+  - id: t49-bug-tracker
+    input: "Set up a bug tracker database in Notion under the Engineering page with status, severity, owner and reported date."
+    skills: [notion-schema-design, notion-page-writing]
+    tool_calls: [API-post-search, API-create-a-data-source, API-retrieve-a-data-source]
+
+  # MCP client testing
+  - id: t50-client-conformance
+    input: "I'm building an MCP client. Use the everything server to check that it handles images, annotations, structured content and progress notifications correctly."
+    skills: [mcp-client-conformance, mcp-notification-testing]
+    tool_calls: [echo, get-tiny-image, get-annotated-message, get-structured-content, trigger-long-running-operation]

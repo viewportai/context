@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://getviewport.com/schemas/context/load-result/v1.json",
+  "title": "LoadResult",
+  "description": "The outcome of loading a skill. A machine record: extra fields are accepted and preserved.",
+  "type": "object",
+  "required": ["status", "skill"],
+  "properties": {
+    "status": { "enum": ["loaded", "already_loaded", "over_budget", "not_found", "not_allowed"] },
+    "skill": { "type": "string" },
+    "tokens": { "type": "integer", "minimum": 0, "description": "Instructions plus newly bound tool schemas, as counted against the budget." },
+    "tools": { "type": "array", "items": { "type": "string" } },
+    "also_loaded": { "type": "array", "items": { "type": "string" } },
+    "evicted": { "type": "array", "items": { "type": "string" } },
+    "message": { "type": ["string", "null"] }
+  }
+}
