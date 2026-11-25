@@ -1,0 +1,747 @@
+"""The skill registry: an immutable, validated set of skills, the tools they bind, and session defaults."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any, Literal, NotRequired, Unpack, cast
+
+from viewportai.core import SpecError, SpecIssue, Tool, did_you_mean, jcs_digest, tool
+
+from .catalog import catalog_entry
+from .config import (
+    ResolvedOptions,
+    SessionOptions,
+    defined,
+    env_config,
+    load_config,
+    to_budget,
+)
+from .errors import ContextError, SkillNotFound, suggest
+from .lint import LintIssue, lint_registry
+from .routers.router import resolve_router
+from .session import Session, SessionState, session_texts
+from .skill import Skill, parse_skill
+from .source import RawSkill, SkillSource, from_dir, inline
+from .tokens.counter import (
+    CounterClients,
+    CounterFactory,
+    TokenCounter,
+    ToolSchema,
+    count_tool,
+    memoized,
+    resolve_counter,
+    tool_text,
+)
+from .tools import skill_block, skill_section, tool_schema
+
+__all__ = [
+    "LoadOptions",
+    "RegistryOptions",
+    "SkillRegistry",
+    "SkillTokens",
+    "aload_skills",
+    "load_skills",
+]
+
+
+class RegistryOptions(SessionOptions, total=False):
+    """Options for ``load_skills`` and ``SkillRegistry``. Session options set the defaults for every session."""
+
+    tools: Sequence[Tool[Any] | Callable[..., Any]] | Mapping[str, Tool[Any] | Callable[..., Any]]
+    """Tools skills may bind. Identity is ``Tool.name``; a mapping's keys must equal the names. Plain typed
+    functions are wrapped with ``@tool``."""
+    ambient: Sequence[str]
+    """Tools visible in every session regardless of loaded skills."""
+    unbound: Literal["error", "ambient"]
+    """What to do with a tool no skill binds: error (default) or treat it as ambient."""
+    strict: bool
+    """Lenient loading for third-party folders: problems become warnings where the Agent Skills guide allows."""
+    on_conflict: Literal["error", "last_wins"]
+    """Two skills with one name across sources: error (default) or the later source wins."""
+
+
+class LoadOptions(RegistryOptions, total=False):
+    """Options only ``load_skills`` takes: where config comes from."""
+
+    config: NotRequired[Literal[False] | str | Path]
+    """``False`` skips ``pyproject.toml``; a path names the file. Default: search the working directory."""
+    cwd: NotRequired[str | Path]
+    """Directory to search for the config file and resolve default paths against. Default: the working directory."""
+    discover: NotRequired[Literal["none", "agents"]]
+    """Scan ``.agents/skills`` and ``.claude/skills`` too (project, then user). Default from config, else ``none``."""
+    env: NotRequired[Mapping[str, str]]
+    """Environment to read ``VIEWPORT_CONTEXT_*`` from. Default ``os.environ``."""
+
+
+@dataclass(frozen=True, slots=True)
+class SkillTokens:
+    """Token counts for one skill, from the registry's counter."""
+
+    catalog: int
+    """The full catalog entry."""
+    instructions: int
+    """The instructions alone (what ``budget`` limits)."""
+    tools: int
+    """Every tool the skill binds."""
+
+
+_SOURCE_DEFAULT = "skills"
+_Entry = tuple[SkillSource, "RawSkill | Skill | Mapping[str, Any]"]
+
+
+class _Internals:
+    """State shared by a registry and the variants ``configure`` derives from it."""
+
+    def __init__(
+        self,
+        *,
+        skills: dict[str, Skill],
+        names: list[str],
+        tools: dict[str, Tool[Any]],
+        owners: dict[str, list[str]],
+        ambient: list[str],
+        sources: dict[str, SkillSource],
+        warnings: list[SpecIssue],
+    ) -> None:
+        self.skills = skills
+        self.names = names
+        self.tools = tools
+        self.owners = owners
+        self.ambient = ambient
+        self.sources = sources
+        self.warnings = warnings
+        self.closures: dict[str, list[str]] = {}
+        self.tool_tokens: dict[int, tuple[TokenCounter, dict[str, int]]] = {}
+        self.digest: str | None = None
+
+
+def _run_warm(counter: TokenCounter, texts: list[str]) -> None:
+    warm: Any = getattr(counter, "warm", None)
+    if warm is None:
+        return
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        asyncio.run(warm(texts))
+        return
+    raise ContextError(
+        "context.async_required",
+        f'The "{counter.name}" counter must be warmed with await; use `await aload_skills(...)` inside async code.',
+    )
+
+
+def _prepare(
+    from_: str | Path | SkillSource | Sequence[str | Path | SkillSource] | None, options: LoadOptions
+) -> tuple[list[SkillSource], RegistryOptions, TokenCounter]:
+    opts = cast("dict[str, Any]", dict(options))
+    config: Any = opts.pop("config", None)
+    cwd: Any = opts.pop("cwd", None)
+    env: Any = opts.pop("env", None)
+    discover_arg: Any = opts.pop("discover", None)
+    file_ctx: dict[str, Any] = {} if config is False else load_config(cwd=cwd, file=config).context
+    environment = env_config(env)
+    file_skills = file_ctx.pop("skills", None)
+    file_discover = file_ctx.pop("discover", None)
+    env_skills = environment.pop("skills", None)
+    discover = discover_arg or file_discover or "none"
+    configured = [file_skills] if isinstance(file_skills, str) else file_skills
+    if from_ is None:
+        listed: Sequence[Any] = env_skills or configured or [_SOURCE_DEFAULT]
+    elif isinstance(from_, (str, Path)) or not isinstance(from_, Sequence):
+        listed = [from_]
+    else:
+        listed = from_
+    using_default = from_ is None and env_skills is None and configured is None
+    sources: list[SkillSource] = [
+        from_dir(_resolve_path(cwd, s), optional=using_default and discover == "agents")
+        if isinstance(s, (str, Path))
+        else s
+        for s in listed
+    ]
+    if discover == "agents":
+        sources.extend(_discovered(cwd))
+    merged = cast("RegistryOptions", {**defined(file_ctx), **defined(environment), **defined(opts)})
+    counter = memoized(
+        resolve_counter(merged.get("counter"), factories=merged.get("counters"), clients=merged.get("clients"))
+    )
+    return sources, merged, counter
+
+
+def load_skills(
+    from_: str | Path | SkillSource | Sequence[str | Path | SkillSource] | None = None,
+    /,
+    **options: Unpack[LoadOptions],
+) -> SkillRegistry:
+    """Load skills from folders or sources, apply config (arguments > environment > ``pyproject.toml`` > defaults),
+    validate them against the tools they bind, and warm the counter.
+
+    ::
+
+        skills = load_skills("skills/", tools=[lookup_order, issue_refund], budget=8_000)
+        skills = load_skills()  # skills/ and settings from [tool.viewport.context] and VIEWPORT_CONTEXT_*
+
+    Remote counters need ``await aload_skills(...)``.
+    """
+    sources, merged, counter = _prepare(from_, options)
+    entries: list[_Entry] = [(source, entry) for source in sources for entry in source.read()]
+    _run_warm(counter, _texts_of(entries, merged))
+    registry = _build(entries, {**merged, "counter": counter})
+    _run_warm(counter, [*_tool_texts(registry), *session_texts(registry)])
+    return registry
+
+
+async def aload_skills(
+    from_: str | Path | SkillSource | Sequence[str | Path | SkillSource] | None = None,
+    /,
+    **options: Unpack[LoadOptions],
+) -> SkillRegistry:
+    """``load_skills`` for async code: awaits sources with ``aread()`` and counters with ``warm()`` (remote counters
+    such as ``counters.anthropic(client, model)``)."""
+    sources, merged, counter = _prepare(from_, options)
+    entries: list[_Entry] = []
+    for source in sources:
+        aread: Any = getattr(source, "aread", None)
+        items: Sequence[Any] = await aread() if aread is not None else source.read()
+        entries.extend((source, entry) for entry in items)
+    warm: Any = getattr(counter, "warm", None)
+    if warm is not None:
+        await warm(_texts_of(entries, merged))
+    registry = _build(entries, {**merged, "counter": counter})
+    if warm is not None:
+        await warm([*_tool_texts(registry), *session_texts(registry)])
+    return registry
+
+
+def _resolve_path(cwd: str | Path | None, p: str | Path) -> str:
+    s = str(p)
+    if cwd is None or os.path.isabs(s):
+        return s
+    return os.path.join(str(cwd), s)
+
+
+def _discovered(cwd: str | Path | None) -> list[SkillSource]:
+    """The cross-client skill folders (agentskills.io client guide): project first, then user."""
+    base = Path(cwd) if cwd is not None else Path.cwd()
+    home = Path.home()
+    dirs = [
+        base / ".agents" / "skills",
+        base / ".claude" / "skills",
+        home / ".agents" / "skills",
+        home / ".claude" / "skills",
+    ]
+    return [from_dir(d, optional=True, shadowable=True) for d in dirs]
+
+
+def _skill_texts(s: Skill) -> list[str]:
+    return [
+        s.instructions,
+        skill_block(s),
+        skill_section(s),
+        catalog_entry(s),
+        catalog_entry(s, "sentence"),
+        catalog_entry(s, "name"),
+    ]
+
+
+def _texts_of(entries: Sequence[_Entry], options: RegistryOptions) -> list[str]:
+    """Every text a remote counter should count before the registry is built."""
+    out: list[str] = []
+    instructions = options.get("instructions")
+    if instructions:
+        out.append(instructions)
+    for _, entry in entries:
+        if isinstance(entry, RawSkill):
+            r = parse_skill(
+                entry.text,
+                file=entry.file,
+                resources=entry.resources,
+                strict=False,
+            )
+            if r.skill is not None:
+                out.extend(_skill_texts(r.skill))
+        elif isinstance(entry, Skill):
+            out.extend(_skill_texts(entry))
+    return out
+
+
+def _tool_schema_of(t: Tool[Any]) -> ToolSchema:
+    return tool_schema(t)
+
+
+def _tool_texts(registry: SkillRegistry) -> list[str]:
+    return [tool_text(_tool_schema_of(t)) for t in registry.tools.values()]
+
+
+class SkillRegistry:
+    """An immutable, validated set of skills, the tools they bind, and session defaults. Build it once at startup and
+    share it across threads and requests; ``session()`` gives each conversation its own state.
+
+    ::
+
+        skills = SkillRegistry([Skill(name="voice", description="Tone.")], budget=4_000)
+        session = skills.session()
+    """
+
+    options: ResolvedOptions
+    """Resolved session defaults."""
+    _internals: _Internals
+
+    def __init__(self, skills: Sequence[Skill | Mapping[str, Any]], **options: Unpack[RegistryOptions]) -> None:
+        """Build a registry from skills defined in code. Validates synchronously; reads no config file."""
+        source = inline(skills)
+        built = _build([(source, s) for s in skills], options)
+        self._internals = built._internals
+        self.options = built.options
+
+    @classmethod
+    def from_internals(cls, internals: _Internals, options: ResolvedOptions) -> SkillRegistry:
+        r = object.__new__(cls)
+        r._internals = internals
+        r.options = options
+        return r
+
+    @property
+    def names(self) -> list[str]:
+        """Skill names, sorted."""
+        return list(self._internals.names)
+
+    @property
+    def size(self) -> int:
+        """Number of skills."""
+        return len(self._internals.names)
+
+    def __len__(self) -> int:
+        return len(self._internals.names)
+
+    def __iter__(self) -> Iterator[Skill]:
+        """Skills in name order."""
+        skills = self._internals.skills
+        return iter([skills[n] for n in self._internals.names])
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._internals.skills
+
+    def has(self, name: str) -> bool:
+        """True if a skill has this name."""
+        return name in self._internals.skills
+
+    def get(self, name: str) -> Skill:
+        """The skill with this name. Raises ``SkillNotFound`` (with a did-you-mean) for unknown names."""
+        s = self._internals.skills.get(name)
+        if s is None:
+            raise SkillNotFound(name, did_you_mean(name, self._internals.names))
+        return s
+
+    @property
+    def tools(self) -> Mapping[str, Tool[Any]]:
+        """Every tool the registry knows, by name."""
+        return self._internals.tools
+
+    @property
+    def ambient(self) -> list[str]:
+        """Tools visible in every session, sorted."""
+        return list(self._internals.ambient)
+
+    def owners_of(self, tool_name: str) -> list[str]:
+        """Skills that bind a tool, sorted. Empty for ambient tools."""
+        return list(self._internals.owners.get(tool_name, ()))
+
+    @property
+    def warnings(self) -> list[SpecIssue]:
+        """Warnings collected while loading (lenient mode, shadowed skills)."""
+        return list(self._internals.warnings)
+
+    def tokens(self, name: str, counter: TokenCounter | None = None) -> SkillTokens:
+        """Token counts for a skill with the given counter (default: the registry's)."""
+        c = counter or self.options.counter
+        s = self.get(name)
+        return SkillTokens(
+            catalog=c.count(catalog_entry(s)),
+            instructions=c.count(s.instructions),
+            tools=sum(self.tool_tokens(t, c) for t in s.tools),
+        )
+
+    def tool_tokens(self, name: str, counter: TokenCounter | None = None) -> int:
+        """Tokens of one tool definition with the given counter. Memoized per counter."""
+        c = counter or self.options.counter
+        i = self._internals
+        held: tuple[TokenCounter, dict[str, int]] | None = i.tool_tokens.get(id(c))
+        if held is None:
+            held = (c, {})  # keeps the counter alive so its id is never reused
+            i.tool_tokens[id(c)] = held
+        memo = held[1]
+        hit = memo.get(name)
+        if hit is not None:
+            return hit
+        t = i.tools.get(name)
+        if t is None:
+            raise ContextError("context.tool_unknown", f'Unknown tool "{name}".')
+        n = count_tool(c, tool_schema(t))
+        memo[name] = n
+        return n
+
+    def closure(self, name: str) -> list[str]:
+        """Skills to load before ``name``, then ``name``, in dependency order (depth first, ``requires`` order)."""
+        i = self._internals
+        hit = i.closures.get(name)
+        if hit is None:
+            out: list[str] = []
+            seen: set[str] = set()
+
+            def visit(n: str) -> None:
+                if n in seen:
+                    return
+                seen.add(n)
+                for dep in self.get(n).requires:
+                    visit(dep)
+                out.append(n)
+
+            visit(name)
+            hit = out
+            i.closures[name] = hit
+        return hit
+
+    def configure(self, **options: Unpack[SessionOptions]) -> SkillRegistry:
+        """A new registry with the same skills and tools and different session defaults. Validates the names it is
+        given.
+
+        ::
+
+            small = skills.configure(budget=4_000, expose="deferred")
+        """
+        current = {f.name: getattr(self.options, f.name) for f in fields(self.options)}
+        return SkillRegistry.from_internals(self._internals, _resolve({**current, **defined(options)}, self._internals))
+
+    def session(
+        self,
+        *,
+        state: Mapping[str, Any] | SessionState | None = None,
+        messages: Sequence[object] | None = None,
+        **options: Unpack[SessionOptions],
+    ) -> Session:
+        """Start a session (one conversation). Options override this registry's defaults for that session only;
+        ``state`` resumes from persisted state and ``messages`` rebuilds from a conversation.
+
+        ::
+
+            session = skills.session(messages=history)
+        """
+        return Session(self, state=state, messages=messages, **options)
+
+    def read_resource(self, skill: str, path: str) -> str:
+        """Read a resource file of a skill, confined to the skill's directory. Raises ``context.resource_unknown`` for
+        a path the skill does not list."""
+        s = self.get(skill)
+        if path not in s.resources:
+            raise ContextError(
+                "context.resource_unknown",
+                f'Skill "{skill}" has no resource "{path}".',
+                details={"resources": list(s.resources)},
+            )
+        source = self._internals.sources.get(skill)
+        reader: Any = getattr(source, "read_resource", None)
+        if reader is None:
+            raise ContextError("context.resource_unavailable", f'The source of skill "{skill}" cannot read resources.')
+        return cast("str", reader(s, path))
+
+    @property
+    def digest(self) -> str:
+        """``jcs_digest({skills: [hash, ...] (name order), tools: [schema, ...] (name order)})``. Persisted session
+        state records it."""
+        i = self._internals
+        if i.digest is None:
+            i.digest = jcs_digest(
+                {
+                    "skills": [i.skills[n].hash for n in i.names],
+                    "tools": [_plain_schema(tool_schema(i.tools[n])) for n in sorted(i.tools)],
+                }
+            )
+        return i.digest
+
+    def lint(self, *, portable: bool = False) -> list[LintIssue]:
+        """Problems as data: load warnings, plus checks that do not stop a load (long or nondeterministic
+        instructions, skills the model can never load) and, with ``portable``, frontmatter a strict Agent Skills
+        consumer rejects.
+
+        ::
+
+            for issue in skills.lint(portable=True):
+                print(issue.severity, issue.message)
+        """
+        return lint_registry(self, portable=portable)
+
+
+def _plain_schema(schema: ToolSchema) -> dict[str, Any]:
+    return dict(schema)
+
+
+def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
+    """Resolve and validate session options against a set of skills. Raises SpecError for unknown names."""
+    issues: list[SpecIssue] = []
+    for key in ("always", "required", "allow"):
+        given: Sequence[str] = o.get(key) or ()
+        for n in given:
+            if n not in i.skills:
+                hint = did_you_mean(n, i.names)
+                issues.append(
+                    SpecIssue(
+                        path=key,
+                        code="context.skill_missing",
+                        message=f'{key} names "{n}", which does not exist.{suggest(hint)}',
+                        suggestion=hint,
+                    )
+                )
+    if issues:
+        raise SpecError(issues, code="context.options_invalid", subject="session options")
+    always: list[str] = list(o.get("always") or ())
+    always.extend(n for n in i.names if i.skills[n].loading == "always" and n not in always)
+    counters: Mapping[str, CounterFactory] = o.get("counters") or {}
+    clients = cast("CounterClients", o.get("clients") or {})
+    catalog_limit = o.get("catalog_limit")
+    if catalog_limit is None:
+        catalog_limit = 64
+    if isinstance(catalog_limit, bool) or not isinstance(catalog_limit, int) or catalog_limit < 0:
+        raise ContextError("context.options_invalid", "catalog_limit must be a non-negative integer.")
+    allow = o.get("allow")
+    return ResolvedOptions(
+        budget=to_budget(o.get("budget")),
+        counter=memoized(resolve_counter(o.get("counter"), factories=counters, clients=clients)),
+        expose=o.get("expose") or "auto",
+        catalog=o.get("catalog") or "system",
+        catalog_limit=catalog_limit,
+        on_over_budget=o.get("on_over_budget") or "reject",
+        router=resolve_router(o.get("router"), o.get("routers") or {}),
+        always=tuple(always),
+        required=tuple(o.get("required") or ()),
+        allow=tuple(allow) if allow is not None else None,
+        resources=bool(o.get("resources")),
+        tool_name=o.get("tool_name") or "load_skill",
+        instructions=o.get("instructions") or "",
+        clients=clients,
+        counters=counters,
+        routers=o.get("routers") or {},
+        sink=o.get("sink"),
+        on_event=o.get("on_event"),
+    )
+
+
+def _tool_issue(name: str, message: str) -> SpecIssue:
+    return SpecIssue(path=f"tools.{name}", code="context.tool_invalid", message=message)
+
+
+def _as_tool(t: Tool[Any] | Callable[..., Any]) -> Tool[Any]:
+    found: Any = t if isinstance(t, Tool) else tool(t)  # pyright: ignore[reportUnknownVariableType]
+    return found  # type: ignore[no-any-return]
+
+
+def _find_cycle(skills: Mapping[str, Skill]) -> list[str] | None:
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(n: str) -> list[str] | None:
+        if state.get(n) == 2:
+            return None
+        if state.get(n) == 1:
+            return [*stack[stack.index(n) :], n]
+        state[n] = 1
+        stack.append(n)
+        for d in skills[n].requires:
+            if d not in skills:
+                continue
+            c = visit(d)
+            if c:
+                return c
+        stack.pop()
+        state[n] = 2
+        return None
+
+    for n in sorted(skills):
+        c = visit(n)
+        if c:
+            return c
+    return None
+
+
+def _build(entries: Sequence[_Entry], options: RegistryOptions) -> SkillRegistry:
+    """Validate everything and build the registry. Collects every problem into one SpecError."""
+    issues: list[SpecIssue] = []
+    warnings: list[SpecIssue] = []
+    skills: dict[str, Skill] = {}
+    sources: dict[str, SkillSource] = {}
+    strict = options.get("strict", True)
+
+    for source, entry in entries:
+        skill: Skill | None = None
+        if isinstance(entry, RawSkill):
+            r = parse_skill(
+                entry.text,
+                file=entry.file,
+                dir_name=entry.dir_name,
+                resources=entry.resources,
+                strict=strict,
+                sidecar_text=entry.sidecar_text,
+                sidecar_file=entry.sidecar_file,
+            )
+            issues.extend(r.issues)
+            warnings.extend(r.warnings)
+            skill = r.skill
+        elif isinstance(entry, Skill):
+            skill = entry
+        else:
+            try:
+                skill = Skill(**entry)
+            except SpecError as err:
+                issues.extend(err.issues)
+        if skill is None:
+            continue
+        existing = skills.get(skill.name)
+        if existing is not None:
+            where = (
+                f"{existing.location or getattr(sources.get(skill.name), 'label', 'inline')} and "
+                f"{skill.location or source.label}"
+            )
+            if getattr(source, "shadowable", False):
+                warnings.append(
+                    SpecIssue(
+                        path="name",
+                        code="context.skill_shadowed",
+                        message=f'Skill "{skill.name}" is defined twice ({where}); the first one is used.',
+                        file=skill.location,
+                    )
+                )
+                continue
+            if options.get("on_conflict") != "last_wins":
+                issues.append(
+                    SpecIssue(
+                        path="name",
+                        code="context.skill_duplicate",
+                        message=(
+                            f'Skill "{skill.name}" is defined twice ({where}). '
+                            'Rename one, or pass on_conflict="last_wins".'
+                        ),
+                        file=skill.location,
+                    )
+                )
+                continue
+        skills[skill.name] = skill
+        sources[skill.name] = source
+
+    # Tools
+    tools: dict[str, Tool[Any]] = {}
+    given = options.get("tools") or []
+    pairs: list[tuple[str | None, Tool[Any]]] = (
+        [(k, _as_tool(v)) for k, v in given.items()]
+        if isinstance(given, Mapping)
+        else [(None, _as_tool(t)) for t in given]
+    )
+    for key, t in pairs:
+        if key is not None and key != t.name:
+            issues.append(
+                _tool_issue(
+                    key, f'Tool mapping key "{key}" does not match the tool\'s name "{t.name}". Keys are wire names.'
+                )
+            )
+        if t.name in tools:
+            issues.append(_tool_issue(t.name, f'Tool "{t.name}" is passed twice.'))
+        tools[t.name] = t
+
+    names = sorted(skills)
+    owners: dict[str, list[str]] = {}
+    for n in names:
+        s = skills[n]
+        for idx, bound in enumerate(s.tools):
+            if bound not in tools:
+                hint = did_you_mean(bound, tools)
+                issues.append(
+                    SpecIssue(
+                        path=f"tools[{idx}]",
+                        code="context.tool_missing",
+                        message=(
+                            f'Skill "{n}" binds tool "{bound}", which was not passed to load_skills.{suggest(hint)}'
+                        ),
+                        suggestion=hint,
+                        file=s.location,
+                    )
+                )
+            owners.setdefault(bound, []).append(n)
+        for idx, dep in enumerate(s.requires):
+            if dep not in skills:
+                hint = did_you_mean(dep, names)
+                issues.append(
+                    SpecIssue(
+                        path=f"requires[{idx}]",
+                        code="context.skill_missing",
+                        message=(f'Skill "{n}" requires "{dep}", which does not exist.{suggest(hint)}'),
+                        suggestion=hint,
+                        file=s.location,
+                    )
+                )
+    cycle = _find_cycle(skills)
+    if cycle:
+        issues.append(
+            SpecIssue(
+                path="requires", code="context.requires_cycle", message=f"requires has a cycle: {' -> '.join(cycle)}."
+            )
+        )
+
+    ambient = list(options.get("ambient") or ())
+    for a in ambient:
+        if a not in tools:
+            issues.append(_tool_issue(a, f'Ambient tool "{a}" was not passed to load_skills.'))
+    for tname in sorted(tools):
+        if tname in owners or tname in ambient:
+            continue
+        if options.get("unbound") == "ambient":
+            ambient.append(tname)
+        else:
+            issues.append(
+                _tool_issue(
+                    tname,
+                    f'Tool "{tname}" is not bound by any skill. Add it to a skill\'s tools, list it in ambient, '
+                    'or pass unbound="ambient".',
+                )
+            )
+    ambient.sort()
+
+    internals = _Internals(
+        skills=skills,
+        names=names,
+        tools=tools,
+        owners=owners,
+        ambient=ambient,
+        sources=sources,
+        warnings=warnings,
+    )
+    resolved: ResolvedOptions | None = None
+    if not issues:
+        try:
+            resolved = _resolve(options, internals)
+        except SpecError as err:
+            issues.extend(err.issues)
+
+    # Per-skill instruction budgets, counted with the registry's counter.
+    if resolved is not None:
+        for n in names:
+            s = skills[n]
+            if s.budget is None:
+                continue
+            used = resolved.counter.count(s.instructions)
+            if used > s.budget:
+                issues.append(
+                    SpecIssue(
+                        path="budget",
+                        code="context.skill_over_budget",
+                        message=(
+                            f'Skill "{n}" instructions are {used} tokens ({resolved.counter.name}), '
+                            f"over its budget of {s.budget}."
+                        ),
+                        file=s.location,
+                    )
+                )
+    if issues or resolved is None:
+        raise SpecError(issues, code="context.skills_invalid", subject="skills")
+    return SkillRegistry.from_internals(internals, resolved)

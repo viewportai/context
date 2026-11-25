@@ -11,3 +11,6 @@ __pycache__/
 .DS_Store
 *.tsbuildinfo
 bench/.cache/
+.coverage
+htmlcov/
+*.pyc
