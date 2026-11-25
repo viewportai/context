@@ -93,17 +93,24 @@ describe("Session loading", () => {
 });
 
 describe("budgets", () => {
-  it("rejects an over-budget load with an actionable message", async () => {
-    const s = registry({ budget: 75 }).session();
+  it("rejects an over-budget model load with a message the model can act on (it has no unload tool)", async () => {
+    const s = registry({ budget: 75, onOverBudget: "reject" }).session();
     await s.call("load_skill", { name: "docs" });
     const r = await s.call("load_skill", { name: "refunds" });
     expect(r.load?.status).toBe("over_budget");
-    expect(r.content).toMatch(/Loading refunds needs \d+ tokens; \d+ are free\. Unload docs/);
+    expect(r.content).toMatch(
+      /^Loading refunds needs \d+ tokens; only \d+ are free\. Continue with the skills already loaded\.$/,
+    );
+    expect(r.content).not.toMatch(/[Uu]nload/);
     expect(s.has("refunds")).toBe(false);
+    // A code load is read by code, which can unload: it gets the advice.
+    const c = registry({ budget: 75, onOverBudget: "reject" }).session();
+    c.load("docs");
+    expect(c.load("refunds").message).toMatch(/Unload docs \(\d+ tokens\) first\.$/);
   });
 
-  it("evicts lower-priority skills when asked", async () => {
-    const s = registry({ budget: 80, onOverBudget: "evict" }).session();
+  it("evicts lower-priority skills by default, and says so plainly when nothing more can go", async () => {
+    const s = registry({ budget: 80 }).session();
     await s.call("load_skill", { name: "docs" });
     const r = await s.call("load_skill", { name: "refunds" });
     expect(r.load?.status).toBe("loaded");

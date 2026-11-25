@@ -1,13 +1,15 @@
 """DESIGN 10 scale targets, measured: a 1,000-skill registry loads from disk in under 500 ms with the estimator, and
-``prompt()`` takes under 1 ms (p50) with 50 skills loaded. Timings print (``pytest -s tests/test_perf.py``). Set
-``VIEWPORT_PERF_SLACK`` (default 1) to scale the limits on slow or shared machines. Timing tests run alone, not in the
-default suite: ``pytest -m perf``."""
+``prompt()`` takes under 1 ms (p50) with 50 skills loaded. Timings print (``pytest -s tests/test_perf.py``). The
+targets fail the run only where ``VIEWPORT_PERF_ENFORCE=1`` (CI, on a quiet runner); elsewhere a miss is a warning,
+because a shared machine's load says nothing about the code. ``VIEWPORT_PERF_SLACK`` (default 1) scales the limits.
+Timing tests run alone, not in the default suite: ``pytest -m perf``."""
 
 from __future__ import annotations
 
 import os
 import statistics
 import time
+import warnings
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -19,6 +21,19 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SLACK = float(os.environ.get("VIEWPORT_PERF_SLACK", "1"))
+ENFORCE = os.environ.get("VIEWPORT_PERF_ENFORCE") == "1"
+
+
+def within_target(value: float, limit: float, what: str) -> None:
+    """Fail in CI (``VIEWPORT_PERF_ENFORCE=1``); warn elsewhere."""
+    if value < limit * SLACK:
+        return
+    message = f"{what}: {value:.3f} ms, target {limit} ms"
+    if ENFORCE:
+        pytest.fail(message)
+    warnings.warn(f"{message} (not enforced outside CI)", stacklevel=2)
+
+
 WORDS = "Look up the order, check the policy, and explain each step to the customer in plain words."
 
 
@@ -64,7 +79,7 @@ def test_a_thousand_skills_load_from_disk_in_under_500_ms(tmp_path: Path) -> Non
         assert registry.size == 1000
     best = min(times)
     print(f"1,000-skill registry load: best {best:.0f} ms (runs {', '.join(f'{t:.0f}' for t in times)})")
-    assert best < 500 * SLACK
+    within_target(best, 500, "1,000-skill registry load (best of 3)")
 
 
 @pytest.mark.perf
@@ -87,4 +102,4 @@ async def test_prompt_p50_under_1_ms_with_50_skills_loaded(tmp_path: Path) -> No
         times.append((time.perf_counter() - t0) * 1000)
     p50 = statistics.median(times)
     print(f"prompt() with 50 skills loaded: p50 {p50:.3f} ms")
-    assert p50 < 1 * SLACK
+    within_target(p50, 1, "prompt() p50 with 50 skills loaded")

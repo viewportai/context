@@ -445,7 +445,7 @@ function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "too
     expose: o.expose ?? "auto",
     catalog: o.catalog ?? "system",
     catalogLimit,
-    onOverBudget: o.onOverBudget ?? "reject",
+    onOverBudget: o.onOverBudget ?? "evict",
     router: resolveRouter(o.router, o.routers ?? {}),
     always,
     required: [...(o.required ?? [])],

@@ -1,6 +1,6 @@
 ---
 title: A support agent under a token budget
-description: Per-request extras that give way by priority, a skill load the budget refuses, and the same load with eviction.
+description: Per-request extras that give way by priority, a skill load that evicts an older one, and the same load refused.
 ---
 
 A support agent's request carries stable parts (instructions, the voice skill, the catalog) and per-request parts
@@ -24,16 +24,19 @@ time: a skill's instructions and its tools must agree.
 
 ## A load that does not fit
 
-Loads are checked before anything changes. By default the model gets a readable refusal with the numbers.
-
-<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#reject</include>
-<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#reject</include>
-
-## Eviction
-
-With `on_over_budget="evict"`, the lowest-priority, least recently loaded skills the model or a router loaded are
-unloaded to make room. Their tools unbind on the next step; their instructions stay in the transcript (they were
-already sent), and the budget counts what Context will send next. Skills loaded from code are never evicted.
+Loads are checked before anything changes. By default the lowest-priority, least recently loaded skills that the
+model, a router or a trigger loaded are unloaded to make room, and listed in `evicted`. Their tools unbind on the next
+step; their instructions stay in the transcript (they were already sent), and the budget counts what Context will send
+next. Skills loaded from code are never evicted.
 
 <include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#evict</include>
 <include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#evict</include>
+
+## Refusing instead
+
+With `on_over_budget="reject"` (`onOverBudget: "reject"`) nothing is unloaded and the load is refused. The model has
+no tool to unload a skill, so the refusal tells it what it can do: continue with what is loaded. When a load from code
+does not fit, the message (read by your code, which can call `unload`) names the skill to unload.
+
+<include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#reject</include>
+<include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#reject</include>

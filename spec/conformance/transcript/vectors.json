@@ -2505,8 +2505,15 @@
         "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
         "loaded": [
          {
-          "name": "docs",
-          "hash": "sha256:cc9325c1639d766bb028161b0a8ef26f79ec6ae63d99a34c94014a854d6c5446",
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "requires",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "refunds",
+          "hash": "sha256:941ef907971e268dc0801189220b907b08b182b8f3ac7c3ba8928242d1eccaff",
           "via": "model",
           "tier": "transcript",
           "turn": 0
@@ -2521,17 +2528,23 @@
          "tokens": 21
         },
         {
-         "name": "docs",
+         "name": "orders",
+         "via": "requires",
+         "tier": "transcript",
+         "tokens": 25
+        },
+        {
+         "name": "refunds",
          "via": "model",
          "tier": "transcript",
-         "tokens": 46
+         "tokens": 44
         }
        ],
        "visible": [
         "load_skill",
         "get_time",
-        "search_docs",
-        "draft_reply"
+        "lookup_order",
+        "issue_refund"
        ]
       },
       "events": []

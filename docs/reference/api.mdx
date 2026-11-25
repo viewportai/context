@@ -46,7 +46,7 @@ environment (`VIEWPORT_CONTEXT_SKILLS`, `_BUDGET`, `_COUNTER`, `_EXPOSE`), then 
 | `always`, `required` | `[]` | Skills loaded statically; skills never dropped |
 | `allow` | all | Skills the model may load |
 | `catalog` / `catalog_limit` (`catalogLimit`) | `system` / 64 | Where the catalog lives (`system` or `tool`); when search mode starts |
-| `on_over_budget` (`onOverBudget`) | `reject` | `reject` or `evict` |
+| `on_over_budget` (`onOverBudget`) | `evict` | `evict` (unload older model, router and trigger loads) or `reject` |
 | `router` | none | A router or `keyword` |
 | `ambient`, `unbound` | `[]`, `error` | Always-visible tools; what to do with tools no skill binds |
 | `resources` | false | Enable `read_skill_resource` |

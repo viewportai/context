@@ -5,6 +5,7 @@
 export {
   type CompiledMatcher,
   compileMatcher,
+  defineTool,
   didYouMean,
   emit,
   jcsDigest,

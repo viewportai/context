@@ -580,7 +580,7 @@ def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
         expose=o.get("expose") or "auto",
         catalog=o.get("catalog") or "system",
         catalog_limit=catalog_limit,
-        on_over_budget=o.get("on_over_budget") or "reject",
+        on_over_budget=o.get("on_over_budget") or "evict",
         router=resolve_router(o.get("router"), o.get("routers") or {}),
         always=tuple(always),
         required=tuple(o.get("required") or ()),

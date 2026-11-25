@@ -980,9 +980,18 @@ class Session:
         nxt = self._usage([*self._entries, *added])
         needs = getattr(nxt, key) - getattr(now, key)
         free = max(0, limit - getattr(now, key))
-        advice = ""
+        # Only code can unload (session.unload), so only a code load gets "unload X first". The model has no unload
+        # tool: it is told what it can do, which is to carry on without the skill.
+        if via != "manual":
+            advice = (
+                " Nothing more can be unloaded to make room. Continue without it."
+                if self.options.on_over_budget == "evict"
+                else " Continue with the skills already loaded."
+            )
+        else:
+            advice = ""
         best = 0
-        for e in self._entries:
+        for e in self._entries if via == "manual" else []:
             if e.name in self.options.required or any(
                 x.name != e.name and e.name in reg.closure(x.name) for x in self._entries
             ):
@@ -998,7 +1007,7 @@ class Session:
                 "over_budget",
                 name,
                 tokens=nxt.total - now.total,
-                message=f"Loading {name} needs {fmt(needs)} tokens; {fmt(free)} are free{where}.{advice}",
+                message=f"Loading {name} needs {fmt(needs)} tokens; only {fmt(free)} are free{where}.{advice}",
             ),
         )
 
@@ -1160,13 +1169,14 @@ class Session:
                 slot.result = result
             return result.content
 
-        # Arguments are not validated by core here: a model's bad arguments are a result it can read (`not_allowed`,
-        # `not_found`), decided by the session, not an exception. The real schema is attached afterwards.
-        permissive: Tool[Any] = Tool(
-            name=name, description=b.get("description"), input_schema={"type": "object"}, execute=_noop
+        # validate=False: a model's bad arguments (an unknown or hidden skill name) are a result it can read
+        # (`not_found`, `not_allowed`), decided by the session, not a schema error. Arguments are still recorded.
+        return wrap_tool(
+            Tool(
+                name=name,
+                description=b.get("description"),
+                input_schema=b["input_schema"],
+                execute=execute,
+                validate=False,
+            )
         )
-        return wrap_tool(permissive.replace(input_schema=b["input_schema"], execute=execute))
-
-
-async def _noop(_args: dict[str, Any]) -> None:
-    return None

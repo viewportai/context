@@ -390,3 +390,40 @@ def test_sync_from_messages_dedupes_by_id() -> None:
     s = r.session(messages=messages)
     assert s.loaded == ["voice", "docs", "orders"]
     assert s.sync(messages).loaded_names == ["voice", "docs", "orders"]
+
+
+async def test_over_budget_messages_never_ask_the_model_to_unload() -> None:
+    from viewportai.context.testing import fake_tool
+
+    def reg(mode: str | None) -> Any:
+        # Word counter: 43 tokens empty, 59 with docs, 64 with refunds alone, 80 with both.
+        kwargs: dict[str, Any] = {"budget": 70, "counter": word_counter()}
+        if mode is not None:
+            kwargs["on_over_budget"] = mode
+        return fake_skills(
+            {
+                "docs": {"description": "Docs.", "tools": ["search"], "body": "word " * 10},
+                "refunds": {"description": "Refunds.", "tools": ["refund"], "body": "word " * 15},
+            },
+            tools=[fake_tool("search"), fake_tool("refund")],
+            **kwargs,
+        )
+
+    evicting = reg(None).session()  # the default evicts model loads
+    await evicting.call("load_skill", name="docs")
+    loaded = await evicting.call("load_skill", name="refunds")
+    assert loaded.load is not None
+    assert loaded.load.evicted == ["docs"]
+
+    strict = reg("reject").session()
+    await strict.call("load_skill", name="docs")
+    refused = await strict.call("load_skill", name="refunds")
+    assert refused.load is not None
+    assert refused.load.status == "over_budget"
+    assert refused.content.endswith("Continue with the skills already loaded.")
+    assert "nload" not in refused.content
+
+    code = reg("reject").session()
+    code.load("docs")
+    assert code.load("refunds").message is not None
+    assert "Unload docs" in (code.load("refunds").message or "")

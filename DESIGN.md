@@ -632,7 +632,7 @@ Precedence: explicit arguments > environment > config file > defaults. No config
 | `expose` | `auto` | `expose = "deferred"` | `VIEWPORT_CONTEXT_EXPOSE` |
 | `catalog` | `system` | `catalog = "tool"` | |
 | `catalog_limit` | `64` | `catalog_limit = 100` | |
-| `on_over_budget` | `reject` | `on_over_budget = "evict"` | |
+| `on_over_budget` | `evict` | `on_over_budget = "reject"` | |
 | `router` | none | `router = "keyword"` | |
 | `discover` | `none` | `discover = "agents"` (scan `.agents/skills`, `.claude/skills`) | |
 
@@ -1137,6 +1137,13 @@ Behavior changes, both languages, pinned by conformance vectors where they touch
   `read_skill_resource`); `SKILL.md` and `agents/viewport.yaml` must be regular files inside their skill (the sidecar
   inside its own directory), at most 1 MiB; frontmatter and sidecar YAML at most 65,536 characters and 64 levels of
   flow nesting, checked before parsing.
+
+**Owner decisions (2026-11-25, after the review).** `on_over_budget` defaults to `"evict"` (was `"reject"`), and no
+refusal ever asks the model to do something it cannot do: model, router and trigger loads that still do not fit read
+"Nothing more can be unloaded to make room. Continue without it." (`evict`) or "Continue with the skills already
+loaded." (`reject`); only code loads get "Unload X first". Timing targets (DESIGN 10) stay documented at 500 ms and
+1 ms; they fail the build only in CI (`VIEWPORT_PERF_ENFORCE=1`) and warn locally. Built-in tools use core's
+`validate: false`.
 
 Known limits after the re-review: an `unload()` from code is lost when a session is rebuilt from `messages` (the
 model's original load replays); tools are treated as immutable once registered (counts and recorded wrappers are

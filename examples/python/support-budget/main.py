@@ -43,24 +43,32 @@ async def main() -> None:
     assert "Damaged items: refund without a return." in prompt.system
     assert "[truncated" in prompt.system
 
-    # region reject
-    await session.call("load_skill", name="docs")
-    refused = await session.call("load_skill", name="refunds")
-    print(refused.content)  # Loading refunds needs 220 tokens; 176 are free. ...
-    # endregion
-    assert refused.load is not None and refused.load.status == "over_budget"
-    assert re.match(r"^Loading refunds needs \d+ tokens; \d+ are free\.", refused.content)
-    assert session.prompt().tool_names == ["load_skill", "search_docs"]
-
     # region evict
-    evicting = skills.configure(on_over_budget="evict").session()
-    await evicting.call("load_skill", name="docs")
-    loaded = await evicting.call("load_skill", name="refunds")
+    # By default a load that does not fit unloads older model, router and trigger loads, lowest priority first.
+    await session.call("load_skill", name="docs")
+    loaded = await session.call("load_skill", name="refunds")
     print(loaded.load.evicted if loaded.load else None)  # ['docs']: its tools unbind on the next step
-    print(evicting.prompt().tool_names)  # ['load_skill', 'lookup_order', 'issue_refund']
+    session.prompt()  # the model's next step
+    print(session.prompt().tool_names)  # ['load_skill', 'lookup_order', 'issue_refund']
     # endregion
     assert loaded.load is not None and loaded.load.evicted == ["docs"]
-    assert evicting.prompt().tool_names == ["load_skill", "lookup_order", "issue_refund"]
+    assert session.prompt().tool_names == ["load_skill", "lookup_order", "issue_refund"]
+
+    # region reject
+    # on_over_budget="reject" keeps what is loaded; the model reads why, and what it can do (it cannot unload).
+    strict = skills.configure(on_over_budget="reject").session()
+    await strict.call("load_skill", name="docs")
+    refused = await strict.call("load_skill", name="refunds")
+    print(
+        refused.content
+    )  # Loading refunds needs 220 tokens; only 176 are free. Continue with the skills already loaded.
+    # endregion
+    assert refused.load is not None and refused.load.status == "over_budget"
+    assert re.match(
+        r"^Loading refunds needs \d+ tokens; only \d+ are free\. Continue with the skills already loaded\.$",
+        refused.content,
+    )
+    assert strict.prompt().tool_names == ["load_skill", "search_docs"]
 
 
 asyncio.run(main())

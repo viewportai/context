@@ -29,7 +29,7 @@ export interface SessionOptions {
   catalog?: "system" | "tool";
   /** Above this many loadable skills, the catalog switches to search mode. Default 64. */
   catalogLimit?: number;
-  /** What a load that does not fit does: return `over_budget` (default) or evict older skills. */
+  /** What a load that does not fit does: evict older model, router and trigger loads (default), or return `over_budget`. */
   onOverBudget?: "reject" | "evict";
   /** A router, or a registered name (`keyword`, `keyword:3`). */
   router?: Router | string;

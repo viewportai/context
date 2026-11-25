@@ -39,9 +39,11 @@ first sentence, then to the name. Skills are never dropped at prompt time, becau
 tools must agree. If what must be kept still does not fit, the prompt comes back with `budget.ok` false; call
 `raise_for_budget()` (Python) or `throwIfOverBudget()` (TypeScript) to get an exception instead.
 
-Loads check the budget before anything changes. With `on_over_budget` (TypeScript `onOverBudget`) set to `"reject"` (default) the model reads how many
-tokens the skill needs and what it could unload. With `"evict"`, the lowest-priority, least-recently-loaded skills
-are unloaded to make room and listed in `evicted`.
+Loads check the budget before anything changes. By default (`on_over_budget`, TypeScript `onOverBudget`, set to
+`"evict"`) the lowest-priority, least-recently-loaded model, router and trigger loads are unloaded to make room and
+listed in `evicted`; if even that cannot make room, the model reads how many tokens the skill needs and that it should
+continue without it. With `"reject"` nothing is unloaded and the model reads that it should continue with what is
+loaded. Refusals never ask the model to unload anything: it has no tool for that.
 
 ## Counting
 

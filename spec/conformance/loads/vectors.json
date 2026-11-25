@@ -1050,7 +1050,8 @@
       "ambient": [
        "get_time"
       ],
-      "budget": 560
+      "budget": 560,
+      "on_over_budget": "reject"
      }
     },
     "steps": [
@@ -1113,13 +1114,13 @@
       "output": {
        "ok": false,
        "refused": false,
-       "content": "Loading refunds needs 213 tokens; 138 are free. Unload docs (165 tokens) first.",
+       "content": "Loading refunds needs 213 tokens; only 138 are free. Continue with the skills already loaded.",
        "load": {
         "tokens": 213,
         "tools": [],
         "also_loaded": [],
         "evicted": [],
-        "message": "Loading refunds needs 213 tokens; 138 are free. Unload docs (165 tokens) first.",
+        "message": "Loading refunds needs 213 tokens; only 138 are free. Continue with the skills already loaded.",
         "status": "over_budget",
         "skill": "refunds"
        }
@@ -2156,13 +2157,13 @@
       "output": {
        "ok": false,
        "refused": false,
-       "content": "Loading docs needs 46 tokens; 14 are free in the skills section. Unload orders (25 tokens) first.",
+       "content": "Loading docs needs 46 tokens; only 14 are free in the skills section. Nothing more can be unloaded to make room. Continue without it.",
        "load": {
         "tokens": 165,
         "tools": [],
         "also_loaded": [],
         "evicted": [],
-        "message": "Loading docs needs 46 tokens; 14 are free in the skills section. Unload orders (25 tokens) first.",
+        "message": "Loading docs needs 46 tokens; only 14 are free in the skills section. Nothing more can be unloaded to make room. Continue without it.",
         "status": "over_budget",
         "skill": "docs"
        }
@@ -2427,13 +2428,13 @@
       "output": {
        "ok": false,
        "refused": false,
-       "content": "Loading orders needs 65 tokens; 59 are free in the tools section.",
+       "content": "Loading orders needs 65 tokens; only 59 are free in the tools section. Nothing more can be unloaded to make room. Continue without it.",
        "load": {
         "tokens": 90,
         "tools": [],
         "also_loaded": [],
         "evicted": [],
-        "message": "Loading orders needs 65 tokens; 59 are free in the tools section.",
+        "message": "Loading orders needs 65 tokens; only 59 are free in the tools section. Nothing more can be unloaded to make room. Continue without it.",
         "status": "over_budget",
         "skill": "orders"
        }
@@ -2453,13 +2454,13 @@
       "output": {
        "ok": false,
        "refused": false,
-       "content": "Loading docs needs 119 tokens; 59 are free in the tools section.",
+       "content": "Loading docs needs 119 tokens; only 59 are free in the tools section. Nothing more can be unloaded to make room. Continue without it.",
        "load": {
         "tokens": 165,
         "tools": [],
         "also_loaded": [],
         "evicted": [],
-        "message": "Loading docs needs 119 tokens; 59 are free in the tools section.",
+        "message": "Loading docs needs 119 tokens; only 59 are free in the tools section. Nothing more can be unloaded to make room. Continue without it.",
         "status": "over_budget",
         "skill": "docs"
        }

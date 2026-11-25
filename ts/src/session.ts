@@ -15,6 +15,7 @@ import type { ResolvedOptions, SessionOptions } from "./config.js";
 import {
   type CompiledMatcher,
   compileMatcher,
+  defineTool,
   didYouMean,
   type Sink,
   SpecError,
@@ -661,9 +662,16 @@ export class Session {
       const next = this.#usage([...this.#entries, ...added]);
       const needs = next[over.key] - now[over.key];
       const free = Math.max(0, over.limit - now[over.key]);
-      let advice = "";
+      // Only code can unload (session.unload), so only a code load gets "unload X first". The model has no unload
+      // tool: it is told what it can do, which is to carry on without the skill.
+      let advice =
+        via !== "manual"
+          ? this.options.onOverBudget === "evict"
+            ? " Nothing more can be unloaded to make room. Continue without it."
+            : " Continue with the skills already loaded."
+          : "";
       let best = 0;
-      for (const e of this.#entries) {
+      for (const e of via === "manual" ? this.#entries : []) {
         if (
           this.options.required.includes(e.name) ||
           this.#entries.some((x) => x.name !== e.name && this.registry.closure(x.name).includes(e.name))
@@ -679,7 +687,7 @@ export class Session {
         status: "over_budget",
         skill: name,
         tokens: next.total - now.total,
-        message: `Loading ${name} needs ${fmt(needs)} tokens; ${fmt(free)} are free${over.where}.${advice}`,
+        message: `Loading ${name} needs ${fmt(needs)} tokens; only ${fmt(free)} are free${over.where}.${advice}`,
       });
     }
     const before = this.#derive(kept);
@@ -885,7 +893,9 @@ export class Session {
         return result.content;
       },
     } as Tool;
-    return unvalidated(raw);
+    // validate: false: a model's bad arguments (an unknown or hidden skill name) are a result the model reads
+    // (`not_found`, `not_allowed`), decided by the session, not a schema error. Arguments are still recorded.
+    return defineTool({ ...raw, validate: false } as never) as Tool;
   }
 }
 
@@ -904,24 +914,6 @@ function recordedOnce(tool: Tool): Tool {
     RECORDED.set(tool, r);
   }
   return r;
-}
-
-const CORE_RAW = Symbol.for("viewportai.tool.raw");
-
-/**
- * A recorded core tool whose arguments core does not validate against its schema. Built-in tools need this: a model's
- * bad arguments (an unknown or hidden skill name) are a result the model reads (`not_found`, `not_allowed`, with a
- * suggestion), decided by the session, not a schema error. Core validates JSON Schema tools before middlewares
- * (core c0ec5dc), so the tool is recorded with a permissive schema, and the real schema is put back on the tool
- * and on the raw tool later wraps start from (`wrapTool` keeps the recorded parser, so composing with HITL or
- * other middlewares keeps both). Requested from core as an explicit opt-out (_work/core-requests.md).
- */
-function unvalidated(tool: Tool): Tool {
-  const recorded = wrapTool({ ...tool, input_schema: { type: "object" } } as Tool) as Tool & Record<symbol, unknown>;
-  const out = { ...recorded, input_schema: tool.input_schema } as Tool;
-  const raw = recorded[CORE_RAW] as Tool | undefined;
-  Object.defineProperty(out, CORE_RAW, { value: raw ? { ...raw, input_schema: tool.input_schema } : tool });
-  return out;
 }
 
 /** A model may ask for a skill that is not manual and is inside `allow` when set. */

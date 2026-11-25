@@ -36,21 +36,27 @@ assert.ok(prompt.system.includes("Today is 2026-11-25."));
 assert.ok(prompt.system.includes("Damaged items: refund without a return."));
 assert.ok(prompt.system.includes("[truncated"));
 
-// #region reject
-await session.call("load_skill", { name: "docs" });
-const refused = await session.call("load_skill", { name: "refunds" });
-console.log(refused.content); // Loading refunds needs 220 tokens; 176 are free. ...
-// #endregion
-assert.equal(refused.load?.status, "over_budget");
-assert.match(refused.content, /^Loading refunds needs \d+ tokens; \d+ are free\./);
-assert.deepEqual(session.prompt().toolNames, ["load_skill", "search_docs"]);
-
 // #region evict
-const evicting = skills.configure({ onOverBudget: "evict" }).session();
-await evicting.call("load_skill", { name: "docs" });
-const loaded = await evicting.call("load_skill", { name: "refunds" });
+// By default a load that does not fit unloads older model, router and trigger loads, lowest priority first.
+await session.call("load_skill", { name: "docs" });
+const loaded = await session.call("load_skill", { name: "refunds" });
 console.log(loaded.load?.evicted); // ["docs"]: its tools unbind on the next step
-console.log(evicting.prompt().toolNames); // ["load_skill", "lookup_order", "issue_refund"]
+session.prompt(); // the model's next step
+console.log(session.prompt().toolNames); // ["load_skill", "lookup_order", "issue_refund"]
 // #endregion
 assert.deepEqual(loaded.load?.evicted, ["docs"]);
-assert.deepEqual(evicting.prompt().toolNames, ["load_skill", "lookup_order", "issue_refund"]);
+assert.deepEqual(session.prompt().toolNames, ["load_skill", "lookup_order", "issue_refund"]);
+
+// #region reject
+// on_over_budget "reject" keeps what is loaded; the model reads why, and what it can do (it cannot unload).
+const strict = skills.configure({ onOverBudget: "reject" }).session();
+await strict.call("load_skill", { name: "docs" });
+const refused = await strict.call("load_skill", { name: "refunds" });
+console.log(refused.content); // Loading refunds needs 220 tokens; only 176 are free. Continue with the skills already loaded.
+// #endregion
+assert.equal(refused.load?.status, "over_budget");
+assert.match(
+  refused.content,
+  /^Loading refunds needs \d+ tokens; only \d+ are free\. Continue with the skills already loaded\.$/,
+);
+assert.deepEqual(strict.prompt().toolNames, ["load_skill", "search_docs"]);
