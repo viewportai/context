@@ -15,6 +15,18 @@ importers:
         specifier: 2.6.9
         version: 2.6.9
 
+  bench:
+    dependencies:
+      '@viewportai/context':
+        specifier: workspace:*
+        version: link:../ts
+      '@viewportai/core':
+        specifier: link:../../core/ts
+        version: link:../../core/ts
+      gpt-tokenizer:
+        specifier: 4.1.2
+        version: 4.1.2
+
   examples/ts/ai-sdk:
     dependencies:
       '@viewportai/context':

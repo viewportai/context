@@ -1,0 +1,10 @@
+{
+  "name": "@viewportai/context-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@viewportai/context": "workspace:*",
+    "@viewportai/core": "^0.1.0",
+    "gpt-tokenizer": "4.1.2"
+  }
+}

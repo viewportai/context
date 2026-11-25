@@ -48,6 +48,6 @@ docs:
 	node scripts/check-docs.mjs
 
 bench:
-	cd python && $(UV) run python ../bench/run.py
+	node --experimental-strip-types --disable-warning=ExperimentalWarning bench/run.ts
 
 check: lint types test conformance build examples docs

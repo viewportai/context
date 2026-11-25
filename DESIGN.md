@@ -1082,7 +1082,7 @@ Resume from here after a restart. Checked items are committed.
 - [ ] Python core port (parity with TS, conformance green)
 - [ ] Python adapters: langgraph, claude_agent_sdk, openai_agents, pydantic_ai, anthropic, openai
 - [ ] Conformance runner (`make conformance`) both languages
-- [ ] Benchmark offline arm (`bench/run.py`), results committed, no headline number on the site
+- [x] Benchmark offline arm (`bench/run.ts`), results in `bench/RESULTS.md`, no headline number on the site
 - [ ] README, docs/ (index, quickstart, concepts, guides, reference), examples (no keys), CHANGELOG
 - [ ] `make check` green
 - [ ] Adversarial review clean

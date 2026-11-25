@@ -1,6 +1,7 @@
 packages:
   - ts
   - examples/ts/*
+  - bench
 # Until @viewportai/core is published, it resolves to the sibling checkout (FOUNDATIONS 10.1).
 overrides:
   "@viewportai/core": "link:../core/ts"

@@ -13,6 +13,7 @@ Both packages (`@viewportai/context` on npm and `viewport-context` on PyPI) are 
 - Sessions with progressive loading (`always`, `model`, `router`, `trigger`, `manual`), per-skill tool binding and a
   guard middleware that refuses calls to unbound tools.
 - Cache-friendly prompt assembly with token budgets, a deterministic estimator and pluggable counters.
-- Adapters for Vercel AI SDK, LangChain/LangGraph, Claude Agent SDK, OpenAI Agents SDK, Pydantic AI, Mastra, and
-  renderers for Anthropic, OpenAI and Gemini requests.
+- Adapters for Vercel AI SDK, LangChain/LangGraph, Claude Agent SDK, OpenAI Agents SDK and Pydantic AI (Python),
+  host-loop helpers for the Anthropic and OpenAI APIs, and renderers for Anthropic, OpenAI and Gemini requests.
+- An offline benchmark (`make bench`) over 154 public MCP tool schemas, 36 skills and 50 tasks.
 - Testing helpers: scripted model fakes, temporary skill folders, deterministic counters, vitest matchers.

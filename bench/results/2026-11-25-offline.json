@@ -1,0 +1,2719 @@
+{
+  "date": "2026-11-25",
+  "estimate": {
+    "corpus": {
+      "skills": 36,
+      "tools": 154,
+      "tasks": 50
+    },
+    "summary": {
+      "all-upfront": {
+        "tokens_per_task": {
+          "median": 391956,
+          "p90": 522608
+        },
+        "reduction_vs_upfront": {
+          "median": 1,
+          "p90": 1
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "all-tools-catalog": {
+        "tokens_per_task": {
+          "median": 305443,
+          "p90": 412528
+        },
+        "reduction_vs_upfront": {
+          "median": 1.28,
+          "p90": 1.29
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "bound": {
+        "tokens_per_task": {
+          "median": 27263,
+          "p90": 79947
+        },
+        "reduction_vs_upfront": {
+          "median": 13.89,
+          "p90": 16.02
+        },
+        "cache_invalidations": {
+          "median": 1,
+          "max": 3
+        }
+      },
+      "deferred": {
+        "tokens_per_task": {
+          "median": 27263,
+          "p90": 79947
+        },
+        "reduction_vs_upfront": {
+          "median": 13.89,
+          "p90": 16.02
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "allowed": {
+        "tokens_per_task": {
+          "median": 305443,
+          "p90": 412528
+        },
+        "reduction_vs_upfront": {
+          "median": 1.28,
+          "p90": 1.29
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      }
+    },
+    "curve": [
+      {
+        "skills": 5,
+        "tasks": 12,
+        "reduction_bound_median": 4.43
+      },
+      {
+        "skills": 10,
+        "tasks": 21,
+        "reduction_bound_median": 5.93
+      },
+      {
+        "skills": 20,
+        "tasks": 32,
+        "reduction_bound_median": 11.25
+      },
+      {
+        "skills": 30,
+        "tasks": 40,
+        "reduction_bound_median": 13.72
+      },
+      {
+        "skills": 36,
+        "tasks": 50,
+        "reduction_bound_median": 13.89
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t01-commit-fix",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 358106,
+          "bound": 30363,
+          "deferred": 30363,
+          "allowed": 358106
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51468,
+          "bound": 4728,
+          "deferred": 4728,
+          "allowed": 51468
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t02-what-changed",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 255254,
+          "bound": 20991,
+          "deferred": 20991,
+          "allowed": 255254
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51337,
+          "bound": 4597,
+          "deferred": 4597,
+          "allowed": 51337
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t03-unstage",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 255263,
+          "bound": 21000,
+          "deferred": 21000,
+          "allowed": 255263
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51337,
+          "bound": 4597,
+          "deferred": 4597,
+          "allowed": 51337
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t04-when-dropped",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203740,
+          "bound": 17045,
+          "deferred": 17045,
+          "allowed": 203740
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51208,
+          "bound": 4744,
+          "deferred": 4744,
+          "allowed": 51208
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t05-branch-diff",
+        "calls": 3,
+        "total": {
+          "all-upfront": 195978,
+          "all-tools-catalog": 152529,
+          "bound": 12298,
+          "deferred": 12298,
+          "allowed": 152529
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51140,
+          "bound": 4676,
+          "deferred": 4676,
+          "allowed": 51140
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t06-tick-action-item",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 309740,
+          "bound": 84427,
+          "deferred": 84427,
+          "allowed": 309740
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52023,
+          "bound": 16421,
+          "deferred": 16421,
+          "allowed": 52023
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t07-new-branch",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 309217,
+          "bound": 32504,
+          "deferred": 32504,
+          "allowed": 309217
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51915,
+          "bound": 6033,
+          "deferred": 6033,
+          "allowed": 51915
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t08-ff-main",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 309225,
+          "bound": 32512,
+          "deferred": 32512,
+          "allowed": 309225
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51915,
+          "bound": 6033,
+          "deferred": 6033,
+          "allowed": 51915
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t09-changelog",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 309149,
+          "bound": 34661,
+          "deferred": 34661,
+          "allowed": 309149
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51900,
+          "bound": 6463,
+          "deferred": 6463,
+          "allowed": 51900
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t10-triage-new",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 357480,
+          "bound": 31351,
+          "deferred": 31351,
+          "allowed": 357480
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51362,
+          "bound": 4891,
+          "deferred": 4891,
+          "allowed": 51362
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t11-ask-repro",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254833,
+          "bound": 21646,
+          "deferred": 21646,
+          "allowed": 254833
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51229,
+          "bound": 4758,
+          "deferred": 4758,
+          "allowed": 51229
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t12-file-bug",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203383,
+          "bound": 15635,
+          "deferred": 15635,
+          "allowed": 203383
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51086,
+          "bound": 4271,
+          "deferred": 4271,
+          "allowed": 51086
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t13-review-pr",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 360562,
+          "bound": 36839,
+          "deferred": 36839,
+          "allowed": 360562
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51885,
+          "bound": 5815,
+          "deferred": 5815,
+          "allowed": 51885
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t14-pr-why-blocked",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203247,
+          "bound": 17059,
+          "deferred": 17059,
+          "allowed": 203247
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51050,
+          "bound": 4755,
+          "deferred": 4755,
+          "allowed": 51050
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t15-land-pr",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 356901,
+          "bound": 31828,
+          "deferred": 31828,
+          "allowed": 356901
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51273,
+          "bound": 4978,
+          "deferred": 4978,
+          "allowed": 51273
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t16-docs-typo-pr",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 306100,
+          "bound": 27817,
+          "deferred": 27817,
+          "allowed": 306100
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51293,
+          "bound": 5097,
+          "deferred": 5097,
+          "allowed": 51293
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t17-usage-examples",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254288,
+          "bound": 20737,
+          "deferred": 20737,
+          "allowed": 254288
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51094,
+          "bound": 4532,
+          "deferred": 4532,
+          "allowed": 51094
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t18-new-repo",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203145,
+          "bound": 16333,
+          "deferred": 16333,
+          "allowed": 203145
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51009,
+          "bound": 4506,
+          "deferred": 4506,
+          "allowed": 51009
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t19-review-and-reply-issue",
+        "calls": 10,
+        "total": {
+          "all-upfront": 653260,
+          "all-tools-catalog": 528273,
+          "bound": 79947,
+          "deferred": 79947,
+          "allowed": 528273
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 53656,
+          "bound": 9411,
+          "deferred": 9411,
+          "allowed": 53656
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 3,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t20-find-config",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254822,
+          "bound": 27263,
+          "deferred": 27263,
+          "allowed": 254822
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51229,
+          "bound": 6165,
+          "deferred": 6165,
+          "allowed": 51229
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t21-big-folder",
+        "calls": 3,
+        "total": {
+          "all-upfront": 195978,
+          "all-tools-catalog": 152417,
+          "bound": 14986,
+          "deferred": 14986,
+          "allowed": 152417
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51089,
+          "bound": 6025,
+          "deferred": 6025,
+          "allowed": 51089
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t22-bump-timeout",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254621,
+          "bound": 23522,
+          "deferred": 23522,
+          "allowed": 254621
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51178,
+          "bound": 5229,
+          "deferred": 5229,
+          "allowed": 51178
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t23-append-log",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203474,
+          "bound": 18324,
+          "deferred": 18324,
+          "allowed": 203474
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51119,
+          "bound": 5170,
+          "deferred": 5170,
+          "allowed": 51119
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t24-sort-downloads",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 360755,
+          "bound": 46782,
+          "deferred": 46782,
+          "allowed": 360755
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51907,
+          "bound": 7462,
+          "deferred": 7462,
+          "allowed": 51907
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t25-look-at-image",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 202828,
+          "bound": 15617,
+          "deferred": 15617,
+          "allowed": 202828
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 50908,
+          "bound": 4272,
+          "deferred": 4272,
+          "allowed": 50908
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t26-new-module",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 308513,
+          "bound": 40062,
+          "deferred": 40062,
+          "allowed": 308513
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51888,
+          "bound": 7867,
+          "deferred": 7867,
+          "allowed": 51888
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t27-remember",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 256027,
+          "bound": 24916,
+          "deferred": 24916,
+          "allowed": 256027
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51531,
+          "bound": 5579,
+          "deferred": 5579,
+          "allowed": 51531
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t28-recall",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 204479,
+          "bound": 19320,
+          "deferred": 19320,
+          "allowed": 204479
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51458,
+          "bound": 5506,
+          "deferred": 5506,
+          "allowed": 51458
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t29-forget-job",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 258081,
+          "bound": 30706,
+          "deferred": 30706,
+          "allowed": 258081
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52044,
+          "bound": 7026,
+          "deferred": 7026,
+          "allowed": 52044
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t30-memory-audit",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 310275,
+          "bound": 37882,
+          "deferred": 37882,
+          "allowed": 310275
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52127,
+          "bound": 7109,
+          "deferred": 7109,
+          "allowed": 52127
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t31-plan-migration",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 305769,
+          "bound": 24996,
+          "deferred": 24996,
+          "allowed": 305769
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51224,
+          "bound": 4530,
+          "deferred": 4530,
+          "allowed": 51224
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t32-eol-check",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203121,
+          "bound": 15682,
+          "deferred": 15682,
+          "allowed": 203121
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51003,
+          "bound": 4291,
+          "deferred": 4291,
+          "allowed": 51003
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t33-docs-zod",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 203075,
+          "bound": 18180,
+          "deferred": 18180,
+          "allowed": 203075
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 50988,
+          "bound": 5124,
+          "deferred": 5124,
+          "allowed": 50988
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t34-research-to-notion",
+        "calls": 8,
+        "total": {
+          "all-upfront": 522608,
+          "all-tools-catalog": 412528,
+          "bound": 83655,
+          "deferred": 83655,
+          "allowed": 412528
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52057,
+          "bound": 12914,
+          "deferred": 12914,
+          "allowed": 52057
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t35-cafe",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254543,
+          "bound": 20388,
+          "deferred": 20388,
+          "allowed": 254543
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51160,
+          "bound": 4447,
+          "deferred": 4447,
+          "allowed": 51160
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t36-meetup",
+        "calls": 3,
+        "total": {
+          "all-upfront": 195978,
+          "all-tools-catalog": 153435,
+          "bound": 14012,
+          "deferred": 14012,
+          "allowed": 153435
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51587,
+          "bound": 5527,
+          "deferred": 5527,
+          "allowed": 51587
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t37-meeting-slot",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254244,
+          "bound": 20233,
+          "deferred": 20233,
+          "allowed": 254244
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51083,
+          "bound": 4406,
+          "deferred": 4406,
+          "allowed": 51083
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t38-log-window",
+        "calls": 3,
+        "total": {
+          "all-upfront": 195978,
+          "all-tools-catalog": 152134,
+          "bound": 11477,
+          "deferred": 11477,
+          "allowed": 152134
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 50944,
+          "bound": 4267,
+          "deferred": 4267,
+          "allowed": 50944
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t39-bike-route",
+        "calls": 4,
+        "total": {
+          "all-upfront": 261304,
+          "all-tools-catalog": 205032,
+          "bound": 19549,
+          "deferred": 19549,
+          "allowed": 205032
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51640,
+          "bound": 5580,
+          "deferred": 5580,
+          "allowed": 51640
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t40-pricing-free-tier",
+        "calls": 5,
+        "total": {
+          "all-upfront": 326630,
+          "all-tools-catalog": 254573,
+          "bound": 23094,
+          "deferred": 23094,
+          "allowed": 254573
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51167,
+          "bound": 5123,
+          "deferred": 5123,
+          "allowed": 51167
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t41-checkout-test",
+        "calls": 8,
+        "total": {
+          "all-upfront": 522608,
+          "all-tools-catalog": 415965,
+          "bound": 55720,
+          "deferred": 55720,
+          "allowed": 415965
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52437,
+          "bound": 7731,
+          "deferred": 7731,
+          "allowed": 52437
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t42-save-broken",
+        "calls": 8,
+        "total": {
+          "all-upfront": 522608,
+          "all-tools-catalog": 419134,
+          "bound": 65972,
+          "deferred": 65972,
+          "allowed": 419134
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 53043,
+          "bound": 9540,
+          "deferred": 9540,
+          "allowed": 53043
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t43-responsive",
+        "calls": 7,
+        "total": {
+          "all-upfront": 457282,
+          "all-tools-catalog": 360230,
+          "bound": 45699,
+          "deferred": 45699,
+          "allowed": 360230
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51824,
+          "bound": 7286,
+          "deferred": 7286,
+          "allowed": 51824
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t44-signup-errors",
+        "calls": 9,
+        "total": {
+          "all-upfront": 587934,
+          "all-tools-catalog": 472820,
+          "bound": 76290,
+          "deferred": 76290,
+          "allowed": 472820
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 53126,
+          "bound": 9623,
+          "deferred": 9623,
+          "allowed": 53126
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t45-catchup",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 305443,
+          "bound": 24505,
+          "deferred": 24505,
+          "allowed": 305443
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51167,
+          "bound": 4440,
+          "deferred": 4440,
+          "allowed": 51167
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t46-reply-thread",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 307625,
+          "bound": 28772,
+          "deferred": 28772,
+          "allowed": 307625
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51600,
+          "bound": 5290,
+          "deferred": 5290,
+          "allowed": 51600
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t47-deploy-note",
+        "calls": 10,
+        "total": {
+          "all-upfront": 653260,
+          "all-tools-catalog": 524451,
+          "bound": 125292,
+          "deferred": 125292,
+          "allowed": 524451
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 53150,
+          "bound": 15035,
+          "deferred": 15035,
+          "allowed": 53150
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 3,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t48-overdue",
+        "calls": 8,
+        "total": {
+          "all-upfront": 522608,
+          "all-tools-catalog": 411481,
+          "bound": 95554,
+          "deferred": 95554,
+          "allowed": 411481
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51872,
+          "bound": 14074,
+          "deferred": 14074,
+          "allowed": 51872
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t49-bug-tracker",
+        "calls": 6,
+        "total": {
+          "all-upfront": 391956,
+          "all-tools-catalog": 311903,
+          "bound": 88958,
+          "deferred": 88958,
+          "allowed": 311903
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 52613,
+          "bound": 18732,
+          "deferred": 18732,
+          "allowed": 52613
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t50-client-conformance",
+        "calls": 8,
+        "total": {
+          "all-upfront": 522608,
+          "all-tools-catalog": 411780,
+          "bound": 48636,
+          "deferred": 48636,
+          "allowed": 411780
+        },
+        "peak": {
+          "all-upfront": 65326,
+          "all-tools-catalog": 51924,
+          "bound": 6981,
+          "deferred": 6981,
+          "allowed": 51924
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      }
+    ]
+  },
+  "tiktoken:o200k_base": {
+    "corpus": {
+      "skills": 36,
+      "tools": 154,
+      "tasks": 50
+    },
+    "summary": {
+      "all-upfront": {
+        "tokens_per_task": {
+          "median": 326016,
+          "p90": 434688
+        },
+        "reduction_vs_upfront": {
+          "median": 1,
+          "p90": 1
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "all-tools-catalog": {
+        "tokens_per_task": {
+          "median": 248838,
+          "p90": 336064
+        },
+        "reduction_vs_upfront": {
+          "median": 1.31,
+          "p90": 1.31
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "bound": {
+        "tokens_per_task": {
+          "median": 22588,
+          "p90": 66231
+        },
+        "reduction_vs_upfront": {
+          "median": 13.79,
+          "p90": 16
+        },
+        "cache_invalidations": {
+          "median": 1,
+          "max": 3
+        }
+      },
+      "deferred": {
+        "tokens_per_task": {
+          "median": 22588,
+          "p90": 66231
+        },
+        "reduction_vs_upfront": {
+          "median": 13.79,
+          "p90": 16
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      },
+      "allowed": {
+        "tokens_per_task": {
+          "median": 248838,
+          "p90": 336064
+        },
+        "reduction_vs_upfront": {
+          "median": 1.31,
+          "p90": 1.31
+        },
+        "cache_invalidations": {
+          "median": 0,
+          "max": 0
+        }
+      }
+    },
+    "curve": [
+      {
+        "skills": 5,
+        "tasks": 12,
+        "reduction_bound_median": 4.49
+      },
+      {
+        "skills": 10,
+        "tasks": 21,
+        "reduction_bound_median": 5.94
+      },
+      {
+        "skills": 20,
+        "tasks": 32,
+        "reduction_bound_median": 11.21
+      },
+      {
+        "skills": 30,
+        "tasks": 40,
+        "reduction_bound_median": 13.62
+      },
+      {
+        "skills": 36,
+        "tasks": 50,
+        "reduction_bound_median": 13.79
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t01-commit-fix",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 291805,
+          "bound": 25457,
+          "deferred": 25457,
+          "allowed": 291805
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41940,
+          "bound": 3955,
+          "deferred": 3955,
+          "allowed": 41940
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t02-what-changed",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207970,
+          "bound": 17592,
+          "deferred": 17592,
+          "allowed": 207970
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41832,
+          "bound": 3847,
+          "deferred": 3847,
+          "allowed": 41832
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t03-unstage",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207979,
+          "bound": 17601,
+          "deferred": 17601,
+          "allowed": 207979
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41832,
+          "bound": 3847,
+          "deferred": 3847,
+          "allowed": 41832
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t04-when-dropped",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 166005,
+          "bound": 14332,
+          "deferred": 14332,
+          "allowed": 166005
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41730,
+          "bound": 3985,
+          "deferred": 3985,
+          "allowed": 41730
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t05-branch-diff",
+        "calls": 3,
+        "total": {
+          "all-upfront": 163008,
+          "all-tools-catalog": 124267,
+          "bound": 10339,
+          "deferred": 10339,
+          "allowed": 124267
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41674,
+          "bound": 3929,
+          "deferred": 3929,
+          "allowed": 41674
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t06-tick-action-item",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 252353,
+          "bound": 69635,
+          "deferred": 69635,
+          "allowed": 252353
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42384,
+          "bound": 13528,
+          "deferred": 13528,
+          "allowed": 42384
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t07-new-branch",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 252035,
+          "bound": 27117,
+          "deferred": 27117,
+          "allowed": 252035
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42319,
+          "bound": 5023,
+          "deferred": 5023,
+          "allowed": 42319
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t08-ff-main",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 252039,
+          "bound": 27121,
+          "deferred": 27121,
+          "allowed": 252039
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42319,
+          "bound": 5023,
+          "deferred": 5023,
+          "allowed": 42319
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t09-changelog",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 252012,
+          "bound": 29069,
+          "deferred": 29069,
+          "allowed": 252012
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42311,
+          "bound": 5410,
+          "deferred": 5410,
+          "allowed": 42311
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t10-triage-new",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 291329,
+          "bound": 26367,
+          "deferred": 26367,
+          "allowed": 291329
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41859,
+          "bound": 4105,
+          "deferred": 4105,
+          "allowed": 41859
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t11-ask-repro",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207662,
+          "bound": 18208,
+          "deferred": 18208,
+          "allowed": 207662
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41751,
+          "bound": 3997,
+          "deferred": 3997,
+          "allowed": 41751
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t12-file-bug",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165707,
+          "bound": 13161,
+          "deferred": 13161,
+          "allowed": 165707
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41629,
+          "bound": 3593,
+          "deferred": 3593,
+          "allowed": 41629
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t13-review-pr",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 293676,
+          "bound": 30382,
+          "deferred": 30382,
+          "allowed": 293676
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42254,
+          "bound": 4778,
+          "deferred": 4778,
+          "allowed": 42254
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t14-pr-why-blocked",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165570,
+          "bound": 14164,
+          "deferred": 14164,
+          "allowed": 165570
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41589,
+          "bound": 3933,
+          "deferred": 3933,
+          "allowed": 41589
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t15-land-pr",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 290744,
+          "bound": 26370,
+          "deferred": 26370,
+          "allowed": 290744
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41764,
+          "bound": 4108,
+          "deferred": 4108,
+          "allowed": 41764
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t16-docs-typo-pr",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 249396,
+          "bound": 23118,
+          "deferred": 23118,
+          "allowed": 249396
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41791,
+          "bound": 4223,
+          "deferred": 4223,
+          "allowed": 41791
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t17-usage-examples",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207104,
+          "bound": 17338,
+          "deferred": 17338,
+          "allowed": 207104
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41612,
+          "bound": 3780,
+          "deferred": 3780,
+          "allowed": 41612
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t18-new-repo",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165382,
+          "bound": 13502,
+          "deferred": 13502,
+          "allowed": 165382
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41522,
+          "bound": 3708,
+          "deferred": 3708,
+          "allowed": 41522
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t19-review-and-reply-issue",
+        "calls": 10,
+        "total": {
+          "all-upfront": 543360,
+          "all-tools-catalog": 431000,
+          "bound": 66231,
+          "deferred": 66231,
+          "allowed": 431000
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 43793,
+          "bound": 7784,
+          "deferred": 7784,
+          "allowed": 43793
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 3,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t20-find-config",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207578,
+          "bound": 22588,
+          "deferred": 22588,
+          "allowed": 207578
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41732,
+          "bound": 5094,
+          "deferred": 5094,
+          "allowed": 41732
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t21-big-folder",
+        "calls": 3,
+        "total": {
+          "all-upfront": 163008,
+          "all-tools-catalog": 124149,
+          "bound": 12435,
+          "deferred": 12435,
+          "allowed": 124149
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41619,
+          "bound": 4981,
+          "deferred": 4981,
+          "allowed": 41619
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t22-bump-timeout",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207447,
+          "bound": 19701,
+          "deferred": 19701,
+          "allowed": 207447
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41699,
+          "bound": 4372,
+          "deferred": 4372,
+          "allowed": 41699
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t23-append-log",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165776,
+          "bound": 15357,
+          "deferred": 15357,
+          "allowed": 165776
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41653,
+          "bound": 4326,
+          "deferred": 4326,
+          "allowed": 41653
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t24-sort-downloads",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 293958,
+          "bound": 38572,
+          "deferred": 38572,
+          "allowed": 293958
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42296,
+          "bound": 6138,
+          "deferred": 6138,
+          "allowed": 42296
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t25-look-at-image",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165161,
+          "bound": 13005,
+          "deferred": 13005,
+          "allowed": 165161
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41452,
+          "bound": 3546,
+          "deferred": 3546,
+          "allowed": 41452
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t26-new-module",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 251438,
+          "bound": 33242,
+          "deferred": 33242,
+          "allowed": 251438
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42298,
+          "bound": 6518,
+          "deferred": 6518,
+          "allowed": 42298
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t27-remember",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 208665,
+          "bound": 20871,
+          "deferred": 20871,
+          "allowed": 208665
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42005,
+          "bound": 4666,
+          "deferred": 4666,
+          "allowed": 42005
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t28-recall",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 166643,
+          "bound": 16188,
+          "deferred": 16188,
+          "allowed": 166643
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41947,
+          "bound": 4608,
+          "deferred": 4608,
+          "allowed": 41947
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t29-forget-job",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 210420,
+          "bound": 25670,
+          "deferred": 25670,
+          "allowed": 210420
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42444,
+          "bound": 5866,
+          "deferred": 5866,
+          "allowed": 42444
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t30-memory-audit",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 252983,
+          "bound": 31655,
+          "deferred": 31655,
+          "allowed": 252983
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42511,
+          "bound": 5933,
+          "deferred": 5933,
+          "allowed": 42511
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t31-plan-migration",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 249135,
+          "bound": 21022,
+          "deferred": 21022,
+          "allowed": 249135
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41739,
+          "bound": 3804,
+          "deferred": 3804,
+          "allowed": 41739
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t32-eol-check",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165455,
+          "bound": 13155,
+          "deferred": 13155,
+          "allowed": 165455
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41549,
+          "bound": 3595,
+          "deferred": 3595,
+          "allowed": 41549
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t33-docs-zod",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 165424,
+          "bound": 15155,
+          "deferred": 15155,
+          "allowed": 165424
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41538,
+          "bound": 4261,
+          "deferred": 4261,
+          "allowed": 41538
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t34-research-to-notion",
+        "calls": 8,
+        "total": {
+          "all-upfront": 434688,
+          "all-tools-catalog": 336064,
+          "bound": 69028,
+          "deferred": 69028,
+          "allowed": 336064
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42406,
+          "bound": 10632,
+          "deferred": 10632,
+          "allowed": 42406
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t35-cafe",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207303,
+          "bound": 16981,
+          "deferred": 16981,
+          "allowed": 207303
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41664,
+          "bound": 3693,
+          "deferred": 3693,
+          "allowed": 41664
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t36-meetup",
+        "calls": 3,
+        "total": {
+          "all-upfront": 163008,
+          "all-tools-catalog": 125005,
+          "bound": 11685,
+          "deferred": 11685,
+          "allowed": 125005
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42037,
+          "bound": 4596,
+          "deferred": 4596,
+          "allowed": 42037
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t37-meeting-slot",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207118,
+          "bound": 16988,
+          "deferred": 16988,
+          "allowed": 207118
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41616,
+          "bound": 3693,
+          "deferred": 3693,
+          "allowed": 41616
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t38-log-window",
+        "calls": 3,
+        "total": {
+          "all-upfront": 163008,
+          "all-tools-catalog": 123931,
+          "bound": 9647,
+          "deferred": 9647,
+          "allowed": 123931
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41508,
+          "bound": 3585,
+          "deferred": 3585,
+          "allowed": 41508
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t39-bike-route",
+        "calls": 4,
+        "total": {
+          "all-upfront": 217344,
+          "all-tools-catalog": 167041,
+          "bound": 16280,
+          "deferred": 16280,
+          "allowed": 167041
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42077,
+          "bound": 4636,
+          "deferred": 4636,
+          "allowed": 42077
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t40-pricing-free-tier",
+        "calls": 5,
+        "total": {
+          "all-upfront": 271680,
+          "all-tools-catalog": 207358,
+          "bound": 19224,
+          "deferred": 19224,
+          "allowed": 207358
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41678,
+          "bound": 4254,
+          "deferred": 4254,
+          "allowed": 41678
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t41-checkout-test",
+        "calls": 8,
+        "total": {
+          "all-upfront": 434688,
+          "all-tools-catalog": 339116,
+          "bound": 46200,
+          "deferred": 46200,
+          "allowed": 339116
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42751,
+          "bound": 6397,
+          "deferred": 6397,
+          "allowed": 42751
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t42-save-broken",
+        "calls": 8,
+        "total": {
+          "all-upfront": 434688,
+          "all-tools-catalog": 341811,
+          "bound": 54650,
+          "deferred": 54650,
+          "allowed": 341811
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 43268,
+          "bound": 7889,
+          "deferred": 7889,
+          "allowed": 43268
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t43-responsive",
+        "calls": 7,
+        "total": {
+          "all-upfront": 380352,
+          "all-tools-catalog": 293455,
+          "bound": 37733,
+          "deferred": 37733,
+          "allowed": 293455
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42216,
+          "bound": 6002,
+          "deferred": 6002,
+          "allowed": 42216
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t44-signup-errors",
+        "calls": 9,
+        "total": {
+          "all-upfront": 489024,
+          "all-tools-catalog": 385649,
+          "bound": 63204,
+          "deferred": 63204,
+          "allowed": 385649
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 43336,
+          "bound": 7957,
+          "deferred": 7957,
+          "allowed": 43336
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t45-catchup",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 248838,
+          "bound": 20485,
+          "deferred": 20485,
+          "allowed": 248838
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 41686,
+          "bound": 3703,
+          "deferred": 3703,
+          "allowed": 41686
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t46-reply-thread",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 250777,
+          "bound": 24064,
+          "deferred": 24064,
+          "allowed": 250777
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42071,
+          "bound": 4416,
+          "deferred": 4416,
+          "allowed": 42071
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 1,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t47-deploy-note",
+        "calls": 10,
+        "total": {
+          "all-upfront": 543360,
+          "all-tools-catalog": 427859,
+          "bound": 103571,
+          "deferred": 103571,
+          "allowed": 427859
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 43368,
+          "bound": 12408,
+          "deferred": 12408,
+          "allowed": 43368
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 3,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t48-overdue",
+        "calls": 8,
+        "total": {
+          "all-upfront": 434688,
+          "all-tools-catalog": 334978,
+          "bound": 78851,
+          "deferred": 78851,
+          "allowed": 334978
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42218,
+          "bound": 11594,
+          "deferred": 11594,
+          "allowed": 42218
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t49-bug-tracker",
+        "calls": 6,
+        "total": {
+          "all-upfront": 326016,
+          "all-tools-catalog": 254113,
+          "bound": 73385,
+          "deferred": 73385,
+          "allowed": 254113
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42865,
+          "bound": 15422,
+          "deferred": 15422,
+          "allowed": 42865
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      },
+      {
+        "id": "t50-client-conformance",
+        "calls": 8,
+        "total": {
+          "all-upfront": 434688,
+          "all-tools-catalog": 335417,
+          "bound": 40358,
+          "deferred": 40358,
+          "allowed": 335417
+        },
+        "peak": {
+          "all-upfront": 54336,
+          "all-tools-catalog": 42292,
+          "bound": 5779,
+          "deferred": 5779,
+          "allowed": 42292
+        },
+        "invalidations": {
+          "all-upfront": 0,
+          "all-tools-catalog": 0,
+          "bound": 2,
+          "deferred": 0,
+          "allowed": 0
+        }
+      }
+    ]
+  }
+}
