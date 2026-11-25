@@ -41,6 +41,7 @@ describe("guard and recording", () => {
     const { trajectory } = await trace(async () => {
       await s.call("search_docs", { query: "x" }, { callId: "c1" });
       await s.call("load_skill", { name: "docs" }, { callId: "c2" });
+      s.nextStep();
       await s.call("search_docs", { query: "x" }, { callId: "c3" });
     });
     const calls = trajectory.events.filter((e) => e.type === "tool_call") as unknown as Array<Record<string, unknown>>;
@@ -108,13 +109,21 @@ describe("loading rules", () => {
     expect(s.unload("refunds")).toBe(false);
   });
 
-  it("parallel calls in one turn apply in call order", async () => {
+  it("parallel calls in one step apply in call order, and a tool waits for the step after its load", async () => {
     const s = registry().session();
     const [a, b] = await Promise.all([
       s.call("load_skill", { name: "orders" }),
       s.call("lookup_order", { order_id: "A-1" }),
     ]);
-    expect(a.ok && b.ok).toBe(true);
+    expect(a.ok).toBe(true);
+    expect(b.refused).toBe(true);
+    expect(b.content).toMatch(/^lookup_order is not available yet: the orders skill was loaded in this same step\./);
+    s.prompt(); // the next model step
+    expect((await s.call("lookup_order", { order_id: "A-1" })).ok).toBe(true);
+    // A code load is the host's decision and applies at once.
+    const c = registry().session();
+    c.load("orders");
+    expect((await c.call("lookup_order", { order_id: "A-1" })).ok).toBe(true);
   });
 
   it("validates session options", () => {
@@ -266,5 +275,39 @@ describe("built-in tools and core argument validation", () => {
     expect(await wrapped.execute({ name: "refund" })).toMatch(/Did you mean "refunds"/);
     expect(seen).toEqual([{ name: "refund" }]);
     expect((await s.call("load_skill", { name: "nope" })).load?.status).toBe("not_found");
+  });
+});
+
+describe("restoring state", () => {
+  it("rejects entries that could not have been loaded that way, and re-derives requires", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        admin: { description: "Admin.", tools: ["wipe"], loading: "manual" },
+        base: { description: "Base." },
+        refunds: { description: "Refunds.", requires: ["base"], tools: ["refund"] },
+        secret: { description: "Secret.", tools: ["peek"] },
+      },
+      { tools: [fakeTool("wipe"), fakeTool("refund"), fakeTool("peek")], allow: ["refunds", "base"] },
+    );
+    const entry = (name: string, via: string) => ({ name, hash: "sha256:x", via });
+    const s = reg.session({
+      state: {
+        v: 1,
+        loaded: [
+          entry("admin", "model"),
+          entry("secret", "router"),
+          entry("base", "requires"),
+          entry("refunds", "model"),
+        ],
+      } as never,
+    });
+    expect(s.rejected).toEqual(["admin", "secret", "base"]);
+    expect(s.loadedNames).toEqual(["base", "refunds"]);
+    expect((await s.call("wipe", {})).refused).toBe(true);
+    // A code load (manual) is the host's decision and is kept.
+    expect(reg.session({ state: { v: 1, loaded: [entry("admin", "manual")] } as never }).loadedNames).toEqual([
+      "admin",
+    ]);
   });
 });

@@ -159,6 +159,9 @@ async function runStep(session: Session, step: Step): Promise<unknown> {
       });
       return promptRecord(p);
     }
+    case "next_step":
+      session.nextStep();
+      return { result: true };
     case "state":
       return plain({
         state: session.state,

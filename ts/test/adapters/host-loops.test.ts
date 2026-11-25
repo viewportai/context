@@ -5,7 +5,7 @@ import { defineSkill, SkillRegistry } from "../../src/index.js";
 import { type FunctionCallOutput, type OpenAISkills, withSkills as openaiLoop } from "../../src/openai/index.js";
 import { call, load, type Script, say, script } from "../../src/testing/index.js";
 import { TOOLS } from "../helpers.js";
-import { REFUND_TOOLS, support } from "./fixtures.js";
+import { REFUND_TOOLS, spiedSupport, support } from "./fixtures.js";
 
 type Req = Record<string, unknown>;
 const names = (tools: unknown) => (tools as Array<{ name?: string }>).map((t) => t.name);
@@ -114,16 +114,7 @@ describe("anthropic: withSkills host loop", () => {
   });
 
   it("refuses an unbound call with an error tool_result, never running the tool", async () => {
-    let ran = false;
-    const reg = support();
-    const original = reg.tools.get("issue_refund");
-    if (original) {
-      const exec = original.execute;
-      (original as { execute: typeof exec }).execute = async (a, c) => {
-        ran = true;
-        return exec(a, c);
-      };
-    }
+    const { registry: reg, runs } = spiedSupport();
     const messages = await runAnthropic(
       anthropicLoop(reg),
       fakeAnthropic(script(call("issue_refund", { order_id: "A-1001", amount: 5 }), say("Sorry."))),
@@ -135,7 +126,7 @@ describe("anthropic: withSkills host loop", () => {
       content: [{ type: "text", text: "issue_refund is not available. Load the refunds skill first." }],
       is_error: true,
     });
-    expect(ran).toBe(false);
+    expect(runs.count).toBe(0);
   });
 
   it("emits skill_load once into a core trace() scope, and never re-runs answered calls", async () => {
@@ -218,5 +209,36 @@ describe("openai: withSkills host loop", () => {
   it("emits skill_load into a core trace() scope", async () => {
     const { events } = await trace(() => runOpenAI(openaiLoop(support()), fakeOpenAI(refundScript()), "Refund"));
     expect(events.find((e) => e.type === "skill_load")).toMatchObject({ skill: "refunds", via: "model" });
+  });
+});
+
+describe("same-step calls", () => {
+  it("refuses a tool called in the same assistant message as the load_skill that binds it", async () => {
+    const { registry: reg, runs } = spiedSupport();
+    const ctx = anthropicLoop(reg);
+    const messages: unknown[] = [
+      { role: "user", content: "Refund A-1001" },
+      {
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: "a", name: "load_skill", input: { name: "refunds" } },
+          { type: "tool_use", id: "b", name: "issue_refund", input: { order_id: "A-1001", amount: 5 } },
+        ],
+      },
+    ];
+    const [load, refund] = await ctx.toolResults(messages);
+    expect(load?.is_error).toBeUndefined();
+    expect(refund?.is_error).toBe(true);
+    expect(refund?.content[0]).toMatchObject({ text: expect.stringMatching(/same step/) });
+    expect(runs.count).toBe(0);
+    // Next step: the transcript now holds the load and its result, so the tool runs.
+    messages.push({ role: "user", content: [load, refund] });
+    messages.push({
+      role: "assistant",
+      content: [{ type: "tool_use", id: "c", name: "issue_refund", input: { order_id: "A-1001", amount: 5 } }],
+    });
+    const [again] = await ctx.toolResults(messages);
+    expect(again?.is_error).toBeUndefined();
+    expect(runs.count).toBe(1);
   });
 });

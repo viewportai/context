@@ -201,3 +201,83 @@ async def test_openai_unbound_call_refused_and_chat_shape() -> None:
         "search_docs",
         "draft_reply",
     ]
+
+
+async def test_a_tool_called_in_the_same_message_as_the_load_that_binds_it_is_refused() -> None:
+    RAN.clear()
+    ctx = anthropic_skills(support())
+    messages: list[Any] = [
+        {"role": "user", "content": "hi"},
+        {
+            "role": "assistant",
+            "content": [
+                tool_use("a", "load_skill", {"name": "refunds"}),
+                tool_use("b", "lookup_order", {"order_id": "A"}),
+            ],
+        },
+    ]
+    results = await ctx.tool_results(messages)
+    assert results[0]["is_error"] is False if "is_error" in results[0] else True
+    assert results[1]["is_error"] is True
+    assert "loaded in this same step" in results[1]["content"][0]["text"]
+    assert RAN == []
+    messages.append({"role": "user", "content": results})
+    next_step = await ctx.request(messages)  # the next request opens the next step
+    assert "lookup_order" in json.dumps(next_step["tools"])
+
+
+async def test_anthropic_sdk_block_objects_inside_dict_messages_are_replayed() -> None:
+    from anthropic.types import TextBlock, ToolUseBlock
+
+    RAN.clear()
+    ctx = anthropic_skills(support())
+    # the usual loop: {"role": "assistant", "content": response.content}, where the blocks are SDK objects
+    content: list[Any] = [
+        TextBlock(type="text", text="Loading."),
+        ToolUseBlock(type="tool_use", id="tu_1", name="load_skill", input={"name": "refunds"}),
+    ]
+    messages: list[Any] = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": content}]
+    results = await ctx.tool_results(messages)
+    assert len(results) == 1
+    assert results[0]["tool_use_id"] == "tu_1"
+    assert "<skill_content" in results[0]["content"][0]["text"]
+    messages.append({"role": "user", "content": results})
+    assert (await ctx.session(messages)).loaded_names == ["refunds"]  # the load survives the rebuild
+    messages.append(
+        {
+            "role": "assistant",
+            "content": [ToolUseBlock(type="tool_use", id="tu_2", name="lookup_order", input={"order_id": "A"})],
+        }
+    )
+    second = await ctx.tool_results(messages)
+    assert second[0]["tool_use_id"] == "tu_2"
+    assert "delivered" in second[0]["content"][0]["text"]
+    assert RAN == ["lookup_order"]
+    assert await ctx.tool_results([*messages, {"role": "user", "content": second}]) == []
+
+
+async def test_openai_sdk_objects_inside_dict_messages_are_replayed() -> None:
+    from openai.types.responses import ResponseFunctionToolCall
+
+    ctx = openai_skills(support())
+    call = ResponseFunctionToolCall(
+        type="function_call", call_id="c1", name="load_skill", arguments='{"name": "refunds"}', status="completed"
+    )
+    conversation: list[Any] = [{"role": "user", "content": "hi"}, call]
+    results = await ctx.tool_results(conversation)
+    assert results[0]["call_id"] == "c1"
+    assert "<skill_content" in results[0]["output"]
+    conversation.extend(results)
+    assert (await ctx.session(conversation)).loaded_names == ["refunds"]
+    assert await ctx.tool_results(conversation) == []
+    chat = openai_skills(support(), api="chat")
+    from openai.types.chat import ChatCompletionMessageToolCall
+
+    tool_call = ChatCompletionMessageToolCall.model_validate(
+        {"id": "x1", "type": "function", "function": {"name": "load_skill", "arguments": '{"name": "docs"}'}}
+    )
+    wrapped: list[Any] = [{"role": "user", "content": "hi"}, {"role": "assistant", "tool_calls": [tool_call]}]
+    out = await chat.tool_results(wrapped)
+    assert out[0]["tool_call_id"] == "x1"
+    wrapped.extend(out)
+    assert (await chat.session(wrapped)).loaded_names == ["docs"]

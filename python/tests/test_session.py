@@ -156,6 +156,7 @@ async def test_tool_called_trigger_and_input_trigger() -> None:
     assert "skill:ship" in [x.id for x in p.sections]
     s.prompt("Where is A-1001?")  # the same input applies once
     await s.call("load_skill", name="orders")
+    s.next_step()
     await s.call("lookup_order", order_id="A-1")
     assert "esc" in s
     assert s.loaded[-1].via == "trigger"
@@ -167,6 +168,7 @@ async def test_tool_called_trigger_and_input_trigger() -> None:
             "role": "assistant",
             "content": [{"type": "tool_use", "id": "1", "name": "load_skill", "input": {"name": "orders"}}],
         },
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]},
         {"role": "assistant", "content": [{"type": "tool_use", "id": "2", "name": "lookup_order", "input": {}}]},
     ]
     r2.session(messages=history)
@@ -308,7 +310,10 @@ async def test_parallel_calls_apply_in_order() -> None:
         session.call("load_skill", name="docs"),
         session.call("lookup_order", order_id="A"),
     )
-    assert [r.ok for r in results] == [True, True, True]
+    # the third call is the same model step as the loads that bound its tool: refused until the next step
+    assert [r.ok for r in results] == [True, True, False]
+    assert results[2].refused
+    assert "loaded in this same step" in results[2].content
     assert session.loaded == ["voice", "orders", "docs"]
 
 
@@ -379,6 +384,8 @@ def test_sync_from_messages_dedupes_by_id() -> None:
             "role": "assistant",
             "tool_calls": [{"id": "t2", "function": {"name": "load_skill", "arguments": '{"name": "orders"}'}}],
         },
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]},
+        {"role": "tool", "tool_call_id": "t2", "content": "ok"},
     ]
     s = r.session(messages=messages)
     assert s.loaded == ["voice", "docs", "orders"]

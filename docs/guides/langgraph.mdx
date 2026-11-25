@@ -8,7 +8,9 @@ description: One middleware for create_agent / createAgent; loaded skills live i
 
 `with_skills(skills)` / `withSkills(skills)` returns a LangChain v1 agent middleware that:
 
-- adds a `skills` key to the graph state, persisted by your checkpointer per `thread_id`;
+- adds a private `_skills` key to the graph state, persisted by your checkpointer per `thread_id`. Private keys are
+  not part of the agent's input or output schema, so a client of a deployed graph cannot write which skills are
+  loaded (read it with `agent.get_state(config)` / `agent.getState(config)`);
 - registers `load_skill` and every bindable tool, so the tool node can execute them, and filters the tools the model
   sees on each model call to the bound ones;
 - adds Context's system prompt after yours;
@@ -16,5 +18,6 @@ description: One middleware for create_agent / createAgent; loaded skills live i
 
 It composes with other middleware and with the agent's own tools.
 
-**Custom graphs.** Use the `skills` state field (`skills_reducer` / `skillsField()`), `skills_session(skills, state)`
+**Custom graphs.** Keep the skills field out of your graph's input schema (whatever can write it decides which
+skills are loaded). Use the `skills` state field (`skills_reducer` / `skillsField()`), `skills_session(skills, state)`
 to rebuild the session in a node, and `skills_delta(before, session)` to return what changed.

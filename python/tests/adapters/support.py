@@ -56,3 +56,8 @@ def support(**options: Any) -> SkillRegistry:
         _tool("draft_reply", {"draft": "hi"}),
     ]
     return SkillRegistry(skills, tools=tools, **options)
+
+
+def spy_tool(name: str) -> Tool[Any]:
+    """A fresh tool that records its own runs in ``RAN``, so a "never ran" assertion is not vacuous."""
+    return _tool(name, {"ran": name})

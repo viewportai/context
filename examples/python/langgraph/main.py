@@ -29,9 +29,9 @@ async def main() -> None:
     print(model.bound_tools)  # what the model could call at each step
     assert model.bound_tools[0] == ["load_skill"]
     assert model.bound_tools[1] == ["load_skill", "lookup_order", "issue_refund"]
-    assert [e["name"] for e in out["skills"]["loaded"]] == ["refunds"]
+    assert "_skills" not in out  # private: a client of the agent can neither read nor write the loaded skills
     saved = await agent.aget_state(config)
-    assert [e["name"] for e in saved.values["skills"]["loaded"]] == ["refunds"]
+    assert [e["name"] for e in saved.values["_skills"]["loaded"]] == ["refunds"]
 
 
 asyncio.run(main())

@@ -43,7 +43,7 @@ from .tools import (
     skill_block,
     skill_section,
 )
-from .transcript import find_tool_calls
+from .transcript import CallEvent, InputEvent, transcript_events
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Mapping, Sequence
@@ -432,6 +432,9 @@ class Session:
         self._replayed: set[str] = set()
         self._inputs: set[str] = set()
         self._missing: list[str] = []
+        self._rejected: list[str] = []
+        # Tools made callable by a model load in the current step, with the skill that bound them (see next_step).
+        self._pending: dict[str, str] = {}
         self._turn = 0
         self._version = 0
         self._derived: tuple[int, _Derived] | None = None
@@ -511,6 +514,12 @@ class Session:
         return list(self._missing)
 
     @property
+    def rejected(self) -> list[str]:
+        """Skills in restored state that this session refused because they could not have been loaded that way (for
+        example a ``via: "model"`` entry for a ``manual`` skill, or a skill outside ``allow``). They are not loaded."""
+        return list(self._rejected)
+
+    @property
     def loadable(self) -> list[Skill]:
         """Skills the model may load (the catalog and the enum), sorted by name: not static, not ``loading: manual``,
         inside ``allow`` when set, and with every skill they require loadable too (or static)."""
@@ -558,11 +567,20 @@ class Session:
             p = session.prompt("Where is A-1001?", extra={"date": "2026-11-25"})
         """
         with self._lock:
+            self._pending.clear()
             if input is not None:
                 self._apply_input(input, allow_async=False)
             p = build_prompt(self, self._view(), input, messages, extra)
         publish(self.options, p.to_event())
         return p
+
+    def next_step(self) -> None:
+        """The model's next step begins: tools bound by ``load_skill`` calls in the previous step become callable.
+        ``prompt()`` does this, since every step starts by building one. Call it yourself only if your loop dispatches
+        tool calls of several model steps without building a prompt in between. Until then, a tool called in the same
+        model step as the ``load_skill`` that bound it is refused: the model has not read the skill's instructions."""
+        with self._lock:
+            self._pending.clear()
 
     async def prepare(self, input: str) -> None:
         """Run triggers and the router for an input, awaiting an async router. Call it before ``prompt(input)``."""
@@ -665,18 +683,30 @@ class Session:
         tool-call id. Emits no events: they were emitted when the calls happened. Accepts Anthropic, OpenAI (Chat and
         Responses), AI SDK, LangChain and Pydantic AI message shapes."""
         with self._lock:
-            for call in find_tool_calls(messages):
+            for event in transcript_events(messages):
+                if isinstance(event, InputEvent):
+                    self._replay_triggers(event.text)
+                    continue
+                assert isinstance(event, CallEvent)  # noqa: S101 - the union has two members
+                call = event.call
                 if call.id is not None:
                     if call.id in self._replayed:
                         continue
                     self._replayed.add(call.id)
                 if call.name == self.options.tool_name:
+                    # A load the model never saw the result of (an aborted step) did not happen.
                     name = call.args.get("name")
-                    if isinstance(name, str) and name in self._plan.loadable_set:
+                    if event.answered and isinstance(name, str) and name in self._plan.loadable_set:
                         self._load(name, "model", "transcript", emit_events=False)
                 elif call.name in self.registry.tools and self.is_bound(call.name):
                     self._record_call(call.name, emit_events=False)
         return self
+
+    def _replay_triggers(self, input: str) -> None:
+        """Input triggers for a past user message, as they fired when it arrived. No router: its picks are state."""
+        for s in self._plan.trigger_skills:
+            if not self.has(s.name) and any(m.match(input).passed for m in _matchers_of(s)):
+                self._load(s.name, "trigger", "session", emit_events=False)
 
     # ---------------------------------------------------------------------------------------------- internals
 
@@ -739,6 +769,9 @@ class Session:
             async def execute(args: object, ctx: ToolContext | None) -> object:
                 if not self.is_bound(tool.name):
                     raise ToolNotLoaded(tool.name, self.registry.owners_of(tool.name))
+                loaded_now = self._pending.get(tool.name)
+                if loaded_now is not None:
+                    raise ToolNotLoaded(tool.name, self.registry.owners_of(tool.name), next_step=loaded_now)
                 result = await tool.execute(args, ctx)
                 self._record_call(tool.name, emit_events=True)
                 return result
@@ -762,6 +795,9 @@ class Session:
                 continue
             if name in have:
                 continue
+            if not self._could_have_loaded(e):
+                self._rejected.append(name)
+                continue
             tier: Placement = (
                 e["tier"]
                 if e.get("tier") in ("session", "transcript")
@@ -778,6 +814,18 @@ class Session:
         for c in state.get("called") or ():
             self._called[c] = None
         self._commit(entries)
+
+    def _could_have_loaded(self, e: Mapping[str, Any]) -> bool:
+        """Whether a saved entry is consistent with how this session could have loaded it: model and router loads only
+        of skills the model may load (not ``manual``, inside ``allow``), trigger loads only of trigger skills.
+        ``requires`` entries are re-derived from their dependents, never taken on their own. ``manual`` (code) loads
+        are the host's call, so state that a client can write must never reach ``state=`` unchecked."""
+        via = e["via"]
+        if via in ("model", "router"):
+            return e["name"] in self._plan.loadable_set
+        if via == "trigger":
+            return any(t.name == e["name"] for t in self._plan.trigger_skills)
+        return bool(via == "manual")
 
     def _entry(self, s: Skill, via: Via, tier: Placement, turn: int, hash: str | None = None) -> _Entry:
         text = skill_block(s) if tier == "transcript" else skill_section(s)
@@ -1011,6 +1059,10 @@ class Session:
             return ToolResult(ok=status == "already_loaded", content=message, load=r)
         r = self._load(name, "model", "transcript", emit_events=True)
         loaded = [reg.get(n) for n in [*r.also_loaded, r.skill]] if r.status == "loaded" else []
+        # The model has not read these instructions yet: their tools become callable on its next step.
+        if r.status == "loaded":
+            for t in r.tools:
+                self._pending.setdefault(t, r.skill)
         return ToolResult(ok=r.status in ("loaded", "already_loaded"), content=load_result_text(r, loaded), load=r)
 
     def _call_search(self, args: Mapping[str, Any]) -> ToolResult:

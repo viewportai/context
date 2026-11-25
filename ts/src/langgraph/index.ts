@@ -25,8 +25,12 @@ import {
   ToolNotLoaded,
 } from "../index.js";
 
-/** The state key the middleware adds. */
-export const SKILLS_KEY = "skills";
+/**
+ * The state key the middleware adds. Private (leading underscore): LangChain keeps it out of the agent's input and
+ * output schemas, so a client of a deployed graph can never write it (a forged `skills` input would otherwise bind
+ * tools of skills the model may not load). It is still checkpointed with the thread.
+ */
+export const SKILLS_KEY = "_skills";
 
 /**
  * What a node writes to the `skills` key: a whole `SessionState` (replaces the value; use it to seed a thread), or a
@@ -109,9 +113,15 @@ export function skillsDelta(before: SessionState, session: Session): SkillsUpdat
  */
 export function skillsSession(
   registry: SkillRegistry,
-  state: { readonly skills?: SessionState | undefined; readonly messages?: readonly unknown[] },
+  state: {
+    readonly _skills?: SessionState | undefined;
+    readonly skills?: SessionState | undefined;
+    readonly messages?: readonly unknown[];
+  },
 ): Session {
-  const saved = state.skills;
+  // The middleware's private key, or a custom graph's own `skills` field. Keep that field out of your graph's input
+  // schema: whatever can write it decides which skills are loaded.
+  const saved = state._skills ?? state.skills;
   return registry.session({
     ...(saved?.v === 1 && { state: saved }),
     ...(state.messages && { messages: state.messages }),

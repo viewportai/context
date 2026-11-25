@@ -172,6 +172,7 @@ describe("fakes", () => {
   it("fakeSkills fills in missing tools", async () => {
     const s = fakeSkills({ a: { description: "A.", tools: ["t"] } }).session();
     await s.call("load_skill", { name: "a" });
+    s.nextStep();
     expect((await s.call("t", { x: 1 })).value).toEqual({ tool: "t", args: { x: 1 } });
   });
 });

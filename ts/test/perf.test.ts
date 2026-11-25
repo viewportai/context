@@ -3,11 +3,17 @@
  * `prompt()` takes under 1 ms (p50) with 50 skills loaded. Timings print, so `vitest run test/perf.test.ts` doubles
  * as the benchmark. Set VIEWPORT_PERF_SLACK (default 1) to scale the limits on slow or shared machines.
  */
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+
+const TEMP: string[] = [];
+afterAll(async () => {
+  for (const d of TEMP) await rm(d, { recursive: true, force: true });
+});
+
 import { loadSkills, type Tool } from "../src/index.js";
 
 const slack = Number(process.env.VIEWPORT_PERF_SLACK ?? "1");
@@ -26,6 +32,7 @@ const tool = (name: string): Tool => ({
 
 async function corpus(n: number): Promise<{ dir: string; tools: Tool[] }> {
   const dir = await mkdtemp(join(tmpdir(), "viewport-perf-"));
+  TEMP.push(dir);
   const tools: Tool[] = [];
   for (let i = 0; i < n; i++) {
     const name = `skill-${String(i).padStart(4, "0")}`;

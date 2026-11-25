@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { Agent, run } from "@openai/agents";
 import { loadSkills } from "@viewportai/context";
-import { scriptedModel, withSkills } from "@viewportai/context/openai-agents";
+import { runOptions, scriptedModel, withSkills } from "@viewportai/context/openai-agents";
 import { call, load, say, script } from "@viewportai/context/testing";
 import { issueRefund, lookupOrder, searchDocs } from "../quickstart/tools.ts";
 
@@ -12,7 +12,7 @@ const model = scriptedModel(script(load("refunds"), call("lookup_order", { order
 
 const agent = withSkills(skills, new Agent({ name: "support", instructions: "You are a support agent.", model }));
 const session = skills.session(); // one per conversation; keep it for the next turn
-const result = await run(agent, "My order A-1001 arrived damaged.", { context: session });
+const result = await run(agent, "My order A-1001 arrived damaged.", { context: session, ...runOptions(skills) });
 // #endregion
 
 console.log(model.toolNames); // what the model could call at each turn

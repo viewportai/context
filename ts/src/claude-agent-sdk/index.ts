@@ -27,7 +27,7 @@ import {
   type SyncHookJSONOutput,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import type { Session, SessionState, SkillRegistry, Tool, ToolResult } from "../index.js";
+import { Session, type SessionState, type SkillRegistry, type Tool, type ToolResult } from "../index.js";
 
 /** Options for {@link withSkills}. */
 export interface ClaudeSkillsOptions {
@@ -156,10 +156,9 @@ export function withSkills(registry: SkillRegistry, options: ClaudeSkillsOptions
 
 function sessionFor(registry: SkillRegistry, given: Session | SessionState | undefined): Session {
   if (given === undefined) return registry.session();
-  if ("registry" in given && given.registry === registry && typeof (given as Session).call === "function") {
-    return given as Session;
-  }
-  return registry.session({ state: given as SessionState });
+  // A live session (with or without per-session overrides, which give it a configured copy of the registry).
+  if (given instanceof Session) return given;
+  return registry.session({ state: given });
 }
 
 /** A core tool as an SDK MCP tool whose handler is `session.call`. */
@@ -172,7 +171,12 @@ function mcpTool(t: Tool, session: Session, sync: () => void): McpTool {
     inputSchema: shapeOf(t),
     handler: async (args: Record<string, unknown>) => {
       const r = await session.call(t.name, args);
-      if (r.load?.status === "loaded" || (r.load?.evicted.length ?? 0) > 0) sync();
+      if (r.load?.status === "loaded" || (r.load?.evicted.length ?? 0) > 0) {
+        // Claude Code builds no Context prompt per step, so open the next step here. Same-message calls are still
+        // impossible: the new tools' server is only enabled by the toggle below, after this message.
+        session.nextStep();
+        sync();
+      }
       return toCallToolResult(r);
     },
   } as McpTool;

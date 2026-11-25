@@ -32,7 +32,7 @@ import { rank } from "./routers/keyword.js";
 import type { Skill } from "./skill.js";
 import { normalizeText, truncateText } from "./text.js";
 import { countTool, toolText } from "./tokens/counter.js";
-import { findToolCalls } from "./transcript.js";
+import { findToolCalls, transcriptEvents } from "./transcript.js";
 import { issuesOf } from "./validate.js";
 
 /**
@@ -182,6 +182,9 @@ export class Session {
   #replayed = new Set<string>();
   #inputs = new Set<string>();
   #missing: string[] = [];
+  /** Tools made callable by a model load in the current step, with the skill that bound them (see nextStep). */
+  readonly #pending = new Map<string, string>();
+  readonly #rejected: string[] = [];
   #turn = 0;
   #version = 0;
   #derived: { version: number; value: Derived } | undefined;
@@ -249,6 +252,14 @@ export class Session {
   }
 
   /**
+   * Skills in restored state that this session refused because they could not have been loaded that way (for
+   * example a `via: "model"` entry for a `manual` skill, or a skill outside `allow`). They are not loaded.
+   */
+  get rejected(): readonly string[] {
+    return this.#rejected;
+  }
+
+  /**
    * Skills the model may load (the catalog and the enum), sorted by name: not static, not `loading: manual`, inside
    * `allow` when set, and with every skill they require loadable too (or static).
    */
@@ -293,10 +304,21 @@ export class Session {
    *     const p = session.prompt("Where is A-1001?", { extra: { date: "2026-11-25" } });
    */
   prompt(input?: string, options: PromptOptions = {}): Prompt {
+    this.#pending.clear();
     if (input !== undefined) this.#applyInput(input, false);
     const p = buildPrompt(this, this.#view(), input, options);
     publish(this.options, p.toEvent(), { prompt: p });
     return p;
+  }
+
+  /**
+   * The model's next step begins: tools bound by `load_skill` calls in the previous step become callable. `prompt()`
+   * does this, since every step starts by building one. Call it yourself only if your loop dispatches tool calls of
+   * several model steps without building a prompt in between. Until then, a tool called in the same model step as
+   * the `load_skill` that bound it is refused: the model has not read the skill's instructions yet.
+   */
+  nextStep(): void {
+    this.#pending.clear();
   }
 
   /** Run triggers and the router for an input, awaiting an async router. Call it before `prompt(input)`. */
@@ -391,6 +413,10 @@ export class Session {
       ...tool,
       execute: async (args: unknown, ctx?: ToolContext) => {
         if (!this.isBound(tool.name)) throw new ToolNotLoaded(tool.name, this.registry.ownersOf(tool.name));
+        const loadedNow = this.#pending.get(tool.name);
+        if (loadedNow !== undefined) {
+          throw new ToolNotLoaded(tool.name, this.registry.ownersOf(tool.name), { nextStep: loadedNow });
+        }
         const result = await tool.execute(args, ctx);
         this.#recordCall(tool.name, true);
         return result;
@@ -407,20 +433,34 @@ export class Session {
    * AI SDK, LangChain and Pydantic AI message shapes.
    */
   sync(messages: readonly unknown[]): this {
-    for (const call of findToolCalls(messages)) {
+    for (const event of transcriptEvents(messages)) {
+      if (event.kind === "input") {
+        this.#replayTriggers(event.text);
+        continue;
+      }
+      const { call, answered } = event;
       if (call.id !== undefined) {
         if (this.#replayed.has(call.id)) continue;
         this.#replayed.add(call.id);
       }
       if (call.name === this.options.toolName) {
+        // A load the model never saw the result of (an aborted step) did not happen.
         const name = call.args.name;
-        if (typeof name === "string" && this.#plan.loadableSet.has(name))
+        if (answered && typeof name === "string" && this.#plan.loadableSet.has(name))
           this.#load(name, "model", "transcript", false);
       } else if (this.registry.tools.has(call.name) && this.isBound(call.name)) {
         this.#recordCall(call.name, false);
       }
     }
     return this;
+  }
+
+  /** Input triggers for a past user message, as they fired when it arrived. No router: its picks are state. */
+  #replayTriggers(input: string): void {
+    for (const s of this.#plan.triggerSkills) {
+      if (!this.has(s.name) && matchersOf(s).some((m) => m.match(input).passed))
+        this.#load(s.name, "trigger", "session", false);
+    }
   }
 
   /** @internal The state the prompt builder reads. */
@@ -489,6 +529,10 @@ export class Session {
         continue;
       }
       if (have.has(e.name)) continue;
+      if (!this.#couldHaveLoaded(e)) {
+        this.#rejected.push(e.name);
+        continue;
+      }
       const tier: Placement =
         e.tier === "session" || e.tier === "transcript" ? e.tier : e.via === "model" ? "transcript" : "session";
       // A dependency added to the registry since the state was saved loads first, so the closure always holds.
@@ -502,6 +546,26 @@ export class Session {
     }
     for (const c of state.called ?? []) this.#called.add(c);
     this.#commit(entries);
+  }
+
+  /**
+   * Whether a saved entry is consistent with how this session could have loaded it: model and router loads only of
+   * skills the model may load (not `manual`, inside `allow`), trigger loads only of trigger skills. `requires`
+   * entries are re-derived from their dependents, never taken on their own. `manual` (code) loads are the host's
+   * call, so state that a client can write must never reach `state=` unchecked (see the LangGraph adapter).
+   */
+  #couldHaveLoaded(e: SessionStateEntry): boolean {
+    switch (e.via) {
+      case "model":
+      case "router":
+        return this.#plan.loadableSet.has(e.name);
+      case "trigger":
+        return this.#plan.triggerSkills.some((t) => t.name === e.name);
+      case "manual":
+        return true;
+      default:
+        return false;
+    }
   }
 
   #entry(s: Skill, via: Via, tier: Placement, turn: number, hash = s.hash): Entry {
@@ -723,6 +787,8 @@ export class Session {
     }
     const r = this.#load(name, "model", "transcript", true);
     const loaded = r.status === "loaded" ? [...r.also_loaded, r.skill].map((n) => this.registry.get(n)) : [];
+    // The model has not read these instructions yet: their tools become callable on its next step.
+    for (const t of r.status === "loaded" ? r.tools : []) if (!this.#pending.has(t)) this.#pending.set(t, r.skill);
     return {
       ok: r.status === "loaded" || r.status === "already_loaded",
       refused: false,

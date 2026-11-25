@@ -74,7 +74,8 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # The plugin is registered explicitly by tests/conftest.py so coverage sees its import.
-addopts = "-p no:viewport_context"
+addopts = "-p no:viewport_context --basetemp=.pytest_tmp -m 'not perf'"
+markers = ["perf: timing tests (DESIGN 10 scale targets); run alone with `pytest -m perf`"]
 
 [tool.coverage.run]
 branch = true

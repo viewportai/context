@@ -21,7 +21,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 try:
-    from agents import FunctionTool, Model, ModelResponse, RunContextWrapper, Usage
+    from agents import FunctionTool, Model, ModelResponse, RunConfig, RunContextWrapper, Usage
     from openai.types.responses import ResponseFunctionToolCall, ResponseOutputMessage, ResponseOutputText
 except ImportError as err:  # pragma: no cover - exercised only without the extra
     raise ImportError(
@@ -31,6 +31,7 @@ except ImportError as err:  # pragma: no cover - exercised only without the extr
 from viewportai.core import Tool, ToolContext
 
 from ._shapes import as_map
+from .errors import ToolNotLoaded
 from .session import Session
 
 if TYPE_CHECKING:
@@ -39,10 +40,33 @@ if TYPE_CHECKING:
     from .registry import SkillRegistry
     from .testing import Script
 
-__all__ = ["ScriptedModel", "core_tools", "scripted_model", "with_skills"]
+__all__ = ["ScriptedModel", "core_tools", "run_options", "scripted_model", "with_skills"]
 
 _NATIVE = "viewportai.context.openai_agents.call"
 _ORIGINALS: dict[int, tuple[Tool[Any], Any]] = {}
+
+
+def run_options(registry: SkillRegistry, *, tool_error_formatter: Callable[[Any], Any] | None = None) -> Any:
+    """A ``RunConfig`` that makes a call to a tool of an unloaded skill a readable refusal instead of a crashed run.
+    The runner omits disabled tools from the request, and by default a model call to one of them raises
+    ``ModelBehaviorError``; with this config (``tool_not_found_behavior="return_error_to_model"``) the model gets
+    Context's refusal ("issue_refund is not available. Load the refunds skill first.") and can
+    recover. Every other tool error goes to your own ``tool_error_formatter`` when you pass one (it is composed, not
+    replaced), else keeps the SDK's message.
+
+    ::
+
+        await Runner.run(agent, input, context=session, run_config=run_options(skills))
+    """
+
+    def formatter(args: Any) -> Any:
+        if args.kind == "tool_not_found" and args.tool_name in registry.tools:
+            return ToolNotLoaded(args.tool_name, registry.owners_of(args.tool_name)).message
+        if tool_error_formatter is not None:
+            return tool_error_formatter(args)
+        return str(args.default_message)
+
+    return RunConfig(tool_not_found_behavior="return_error_to_model", tool_error_formatter=formatter)
 
 
 def core_tools(tools: Sequence[Any]) -> list[Tool[Any]]:

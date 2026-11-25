@@ -4,7 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { trace } from "@viewportai/core";
 import { describe, expect, it } from "vitest";
 import { withSkills } from "../../src/claude-agent-sdk/index.js";
-import { support } from "./fixtures.js";
+import { spiedSupport, support } from "./fixtures.js";
 
 /** A real MCP client connected in memory to one of the adapter's in-process servers. */
 async function connect(server: unknown) {
@@ -74,22 +74,13 @@ describe("claude-agent-sdk: withSkills", () => {
   });
 
   it("refuses an unbound call in the handler and in the PreToolUse hook, never running the tool", async () => {
-    let ran = false;
-    const reg = support();
-    const original = reg.tools.get("issue_refund");
-    if (original) {
-      const exec = original.execute;
-      (original as { execute: typeof exec }).execute = async (a, c) => {
-        ran = true;
-        return exec(a, c);
-      };
-    }
+    const { registry: reg, runs } = spiedSupport();
     const ctx = withSkills(reg);
     const refunds = await connect(ctx.options.mcpServers?.["skill-refunds"]);
     const r = await refunds.callTool({ name: "issue_refund", arguments: { order_id: "A-1001", amount: 5 } });
     expect(r.isError).toBe(true);
     expect(text(r)).toBe("issue_refund is not available. Load the refunds skill first.");
-    expect(ran).toBe(false);
+    expect(runs.count).toBe(0);
 
     const [deny] = await preToolUse(ctx.options.hooks?.PreToolUse, "issue_refund", "skill-refunds");
     expect(deny).toEqual({
@@ -145,5 +136,11 @@ describe("claude-agent-sdk: withSkills", () => {
       ["skill-docs", false],
       ["skill-refunds", true],
     ]);
+  });
+
+  it("accepts a live session created with per-session overrides", () => {
+    const reg = support();
+    const session = reg.session({ budget: 4_000 });
+    expect(withSkills(reg, { session }).session).toBe(session);
   });
 });

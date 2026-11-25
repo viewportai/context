@@ -80,17 +80,24 @@ class ContextBudgetExceeded(ContextError):
 
 class ToolNotLoaded(ContextError):
     """Raised by the binding guard (code ``context.tool_not_loaded``) when a tool is called while none of its skills
-    is loaded. ``session.call`` turns it into a refused ``ToolResult``."""
+    is loaded, or in the same model step as the ``load_skill`` that bound it (``next_step`` names that skill).
+    ``session.call`` turns it into a refused ``ToolResult``."""
 
     tool: str
     """The refused tool."""
     skills: Sequence[str]
     """Skills that bind it, sorted. Loading any one makes the tool callable."""
 
-    def __init__(self, tool: str, skills: Sequence[str]) -> None:
+    def __init__(self, tool: str, skills: Sequence[str], *, next_step: str | None = None) -> None:
         which = f"the {skills[0]} skill" if len(skills) == 1 else f"one of these skills: {', '.join(skills)}"
+        message = (
+            f"{tool} is not available yet: the {next_step} skill was loaded in this same step. "
+            f"Read its instructions, then call {tool} in your next step."
+            if next_step is not None
+            else f"{tool} is not available. Load {which} first."
+        )
         details: Mapping[str, object] = {"tool": tool, "skills": list(skills)}
-        super().__init__("context.tool_not_loaded", f"{tool} is not available. Load {which} first.", details=details)
+        super().__init__("context.tool_not_loaded", message, details=details)
         self.tool = tool
         self.skills = skills
 

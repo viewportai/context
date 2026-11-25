@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal
 
 from ._loop import HostLoop
-from ._shapes import as_map
+from ._shapes import as_map, to_plain
 from .render.openai import render_openai
 
 if TYPE_CHECKING:
@@ -40,7 +40,7 @@ def _answered(conversation: Sequence[object]) -> set[str]:
     """Call ids that already have an output: Responses ``function_call_output`` items and Chat ``tool`` messages."""
     ids: set[str] = set()
     for m in conversation:
-        item = as_map(m)
+        item = as_map(to_plain(m))
         if item is None:
             continue
         if item.get("type") == "function_call_output" and isinstance(item.get("call_id"), str):

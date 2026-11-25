@@ -124,8 +124,7 @@ def _session_for(registry: SkillRegistry, given: Session | SessionState | None) 
     if given is None:
         return registry.session()
     if isinstance(given, Session):
-        if given.registry is not registry:
-            raise TypeError("with_skills: the session belongs to another registry.")
+        # Any live session: it may carry per-session option overrides, so it is not tied to this exact registry object.
         return given
     return registry.session(state=given)
 
@@ -136,6 +135,9 @@ def _mcp_tool(t: Tool[Any], session: Session, sync: Callable[[], None]) -> SdkMc
     async def handler(args: dict[str, Any]) -> dict[str, Any]:
         r: ToolResult = await session.dispatch(t.name, args)
         if (r.load is not None and r.load.status == "loaded") or (r.load is not None and r.load.evicted):
+            # Claude Code builds no Context prompt per step, so open the next step here. Same-message calls are still
+            # impossible: the new tools' server is only enabled by the toggle below, after this message.
+            session.next_step()
             sync()
         out: dict[str, Any] = {"content": [{"type": "text", "text": r.content}]}
         if not r.ok:

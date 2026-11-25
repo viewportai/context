@@ -42,23 +42,6 @@ __all__ = ["SkillsToolset", "with_skills"]
 _ANY = SchemaValidator(schema=core_schema.any_schema())
 
 
-def _plain(messages: list[Any]) -> list[dict[str, Any]]:
-    """Pydantic AI messages as the plain dicts the transcript reader understands."""
-    out: list[dict[str, Any]] = []
-    for m in messages:
-        if isinstance(m, ModelResponse):
-            parts = [
-                {"part_kind": "tool-call", "tool_name": p.tool_name, "tool_call_id": p.tool_call_id, "args": p.args}
-                for p in m.parts
-                if isinstance(p, ToolCallPart)
-            ]
-            out.append({"role": "assistant", "parts": parts})
-        elif isinstance(m, ModelRequest):
-            text = "\n".join(p.content for p in m.parts if isinstance(p, UserPromptPart) and isinstance(p.content, str))
-            out.append({"role": "user", "content": text} if text else {"role": "user", "content": []})
-    return out
-
-
 def _user_text(messages: list[Any]) -> str | None:
     for m in reversed(messages):
         if isinstance(m, ModelRequest):
@@ -88,7 +71,7 @@ class SkillsToolset(AbstractToolset[Any]):
 
     def _session(self, ctx: Any, messages: list[Any]) -> Session:
         state = self._state_from(ctx) if self._state_from is not None else None
-        return self.registry.session(state=state, messages=_plain(messages))
+        return self.registry.session(state=state, messages=messages)
 
     async def _step_session(self, ctx: Any) -> Session:
         session = self._session(ctx, list(ctx.messages))

@@ -6,8 +6,13 @@ What is measured: the input tokens Context is responsible for (system prompt, to
 returned by load_skill), summed over every model call of each task's ground-truth trajectory. Tool results and
 user messages are the same in every arm and are left out, so these ratios are of Context's share of a request,
 not of the whole bill. No model was called: this says nothing about task quality. The live arm (DESIGN 12) does.
-`deferred` counts what the model reads; deferred definitions are still sent. `allowed` and `all-tools-catalog`
-send every schema; `allowed` keeps them cached.
+`deferred` is not measured separately: by construction the model reads the same tokens as under `bound`
+(deferred definitions are sent but not loaded into context), so its token rows equal `bound`; only its cache
+invalidations differ. `allowed` and `all-tools-catalog` send every schema; `allowed` keeps them cached.
+
+Corpus caveat: the Notion server is about half of all tool-schema tokens (21.5k of 44.3k o200k tokens) because
+its schemas repeat a large `$defs` block per tool. That is the server's real shape, and it raises the
+all-upfront baseline; the catalog-size curve below shows how the ratio depends on which tools are in scope.
 
 ## Counter: estimate
 
@@ -16,20 +21,20 @@ Corpus: 36 skills, 154 tools, 50 tasks.
 | Arm | Context tokens per task (median / p90) | Reduction vs all-upfront (median / p90) | Cache invalidations per task (median / max) |
 |---|---|---|---|
 | all-upfront | 391,956 / 522,608 | 1x / 1x | 0 / 0 |
-| all-tools-catalog | 305,443 / 412,528 | 1.28x / 1.29x | 0 / 0 |
-| bound | 27,263 / 79,947 | 13.89x / 16.02x | 1 / 3 |
-| deferred | 27,263 / 79,947 | 13.89x / 16.02x | 0 / 0 |
-| allowed | 305,443 / 412,528 | 1.28x / 1.29x | 0 / 0 |
+| all-tools-catalog | 305,579 / 412,766 | 1.28x / 1.29x | 0 / 0 |
+| bound | 27,329 / 80,653 | 13.81x / 15.93x | 1 / 3 |
+| deferred | 27,329 / 80,653 | 13.81x / 15.93x | 0 / 0 |
+| allowed | 305,579 / 412,766 | 1.28x / 1.29x | 0 / 0 |
 
 Reduction (bound, median) by catalog size, first N skills by name, tasks whose skills are all in the subset:
 
 | Skills | Tasks | Reduction |
 |---|---|---|
-| 5 | 12 | 4.43x |
-| 10 | 21 | 5.93x |
-| 20 | 32 | 11.25x |
-| 30 | 40 | 13.72x |
-| 36 | 50 | 13.89x |
+| 5 | 12 | 4.41x |
+| 10 | 21 | 5.88x |
+| 20 | 32 | 11.17x |
+| 30 | 40 | 13.63x |
+| 36 | 50 | 13.81x |
 
 ## Counter: tiktoken:o200k_base
 
@@ -38,17 +43,17 @@ Corpus: 36 skills, 154 tools, 50 tasks.
 | Arm | Context tokens per task (median / p90) | Reduction vs all-upfront (median / p90) | Cache invalidations per task (median / max) |
 |---|---|---|---|
 | all-upfront | 326,016 / 434,688 | 1x / 1x | 0 / 0 |
-| all-tools-catalog | 248,838 / 336,064 | 1.31x / 1.31x | 0 / 0 |
-| bound | 22,588 / 66,231 | 13.79x / 16x | 1 / 3 |
-| deferred | 22,588 / 66,231 | 13.79x / 16x | 0 / 0 |
-| allowed | 248,838 / 336,064 | 1.31x / 1.31x | 0 / 0 |
+| all-tools-catalog | 248,942 / 336,263 | 1.3x / 1.31x | 0 / 0 |
+| bound | 22,644 / 66,803 | 13.71x / 15.95x | 1 / 3 |
+| deferred | 22,644 / 66,803 | 13.71x / 15.95x | 0 / 0 |
+| allowed | 248,942 / 336,263 | 1.3x / 1.31x | 0 / 0 |
 
 Reduction (bound, median) by catalog size, first N skills by name, tasks whose skills are all in the subset:
 
 | Skills | Tasks | Reduction |
 |---|---|---|
-| 5 | 12 | 4.49x |
-| 10 | 21 | 5.94x |
-| 20 | 32 | 11.21x |
-| 30 | 40 | 13.62x |
-| 36 | 50 | 13.79x |
+| 5 | 12 | 4.47x |
+| 10 | 21 | 5.89x |
+| 20 | 32 | 11.13x |
+| 30 | 40 | 13.54x |
+| 36 | 50 | 13.71x |

@@ -107,6 +107,7 @@ def test_skills_dir_writes_real_files(tmp_path: Path) -> None:
 
 
 def test_skills_fixture_loads_the_project(pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\n")  # a project root of its own, not the repo's pyproject
     pytester.makeconftest('pytest_plugins = ["viewportai.context.pytest_plugin"]')
     skills_dir({"hello": {"description": "Say hello."}}, pytester.path / "skills")
     pytester.makepyfile(

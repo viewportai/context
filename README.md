@@ -28,7 +28,8 @@ requires: [support-voice]
 ```
 
 No model and no API key needed to see it work. `session.call` is the single dispatch path every adapter uses, so
-calling `load_skill` from code is exactly what happens when the model calls it.
+calling `load_skill` from code is exactly what happens when the model calls it. `call` is async in both languages: run
+the Python lines inside an `async def` (or `python -m asyncio`), as the example file does.
 
 ```python
 from viewportai import context

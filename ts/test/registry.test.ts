@@ -166,6 +166,7 @@ describe("SkillRegistry.extend (per-tenant registries)", () => {
     const s = acme.session();
     expect((await s.call("crm_lookup", {})).refused).toBe(true);
     await s.call("load_skill", { name: "crm" });
+    s.nextStep();
     expect((await s.call("crm_lookup", {})).ok).toBe(true);
   });
 
@@ -212,5 +213,18 @@ describe("SkillRegistry.extend (per-tenant registries)", () => {
     expect(() =>
       pack().extend({ skills: [{ name: "long", description: "L.", instructions: "word ".repeat(400), budget: 10 }] }),
     ).toThrow(/over its budget/);
+  });
+});
+
+describe("reserved tool names", () => {
+  it("rejects a registry tool named like a built-in, including a renamed load tool", () => {
+    expect(() =>
+      fakeSkills({ a: { description: "A.", tools: ["load_skill"] } }, { tools: [fakeTool("load_skill")] }),
+    ).toThrow(/reserved/);
+    const ok = fakeSkills(
+      { a: { description: "A.", tools: ["activate_skill"] } },
+      { tools: [fakeTool("activate_skill")] },
+    );
+    expect(() => ok.configure({ toolName: "activate_skill" })).toThrow(/reserved/);
   });
 });

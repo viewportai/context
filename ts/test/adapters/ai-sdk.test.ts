@@ -6,6 +6,7 @@ import { z } from "zod";
 import { coreTools, scriptedModel, withSkills } from "../../src/ai-sdk/index.js";
 import { defineSkill, keywordRouter, SkillRegistry } from "../../src/index.js";
 import { call, load, say, script } from "../../src/testing/index.js";
+import { TOOLS } from "../helpers.js";
 import { REFUND_TOOLS, support } from "./fixtures.js";
 
 const toolNames = (opts: Record<string, unknown> | undefined) =>
@@ -159,6 +160,36 @@ describe("ai-sdk: withSkills", () => {
     expect(toolNames(model.calls[0])).toEqual(REFUND_TOOLS);
     expect(toolNames(model.calls[1])).toEqual(REFUND_TOOLS);
     expect(systemText(model.calls[1])).toContain('<skill name="refunds">');
+  });
+
+  it("keeps a trigger load on a later turn, when the chat server sends a fresh messages array", async () => {
+    const skills = new SkillRegistry(
+      [
+        defineSkill({
+          name: "orders",
+          description: "Orders.",
+          instructions: "Quote the order id.",
+          tools: ["lookup_order"],
+          loading: "trigger",
+          triggers: [{ input: { regex: "\\b[A-Z]-\\d{4}\\b" } }],
+        }),
+      ],
+      { tools: TOOLS, unbound: "ambient" },
+    );
+    const turn2 = scriptedModel(script(call("lookup_order", { order_id: "A-1001" }), say("Delivered.")));
+    const result = await generateText({
+      model: turn2,
+      messages: [
+        { role: "user", content: "Where is A-1001?" },
+        { role: "assistant", content: "Let me check." },
+        { role: "user", content: "Any news?" },
+      ],
+      stopWhen: isStepCount(3),
+      ...withSkills(skills),
+    });
+    expect(toolNames(turn2.calls[0])).toContain("lookup_order");
+    expect(systemText(turn2.calls[0])).toContain("Quote the order id.");
+    expect(result.steps[0]?.toolResults[0]?.toolName).toBe("lookup_order");
   });
 
   it("reads code loads from runtimeContext with stateFrom", async () => {

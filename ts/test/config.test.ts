@@ -1,14 +1,21 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SpecError } from "@viewportai/core";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+
+const TEMP: string[] = [];
+afterAll(async () => {
+  for (const d of TEMP) await rm(d, { recursive: true, force: true });
+});
+
 import { ContextError, defineConfig, envConfig, loadConfig, loadSkills } from "../src/index.js";
 import { skillsDir } from "../src/testing/index.js";
 import { TOOLS } from "./helpers.js";
 
 const project = async (files: Record<string, string>): Promise<string> => {
   const dir = await mkdtemp(join(tmpdir(), "viewport-config-"));
+  TEMP.push(dir);
   for (const [rel, text] of Object.entries(files)) {
     await mkdir(join(dir, rel, ".."), { recursive: true });
     await writeFile(join(dir, rel), text);

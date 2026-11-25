@@ -138,6 +138,9 @@ async def run_step(session: Session, step: dict[str, Any]) -> Any:
     if op == "call":
         r = await session.dispatch(step["tool"], step.get("args") or {}, call_id=step.get("call_id"))
         return plain(r.to_dict())
+    if op == "next_step":
+        session.next_step()
+        return {"result": True}
     if op == "parallel":
         rs = await asyncio.gather(*(session.dispatch(c["tool"], c.get("args") or {}) for c in step["calls"]))
         return [plain(r.to_dict()) for r in rs]

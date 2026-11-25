@@ -98,8 +98,6 @@ async def test_options_compose_and_resume() -> None:
     assert with_skills(reg, session=live).session is live
     resumed = with_skills(reg, session=live.state)
     assert resumed.session.has("docs")
-    with pytest.raises(TypeError):
-        with_skills(reg, session=support().session())
     with pytest.raises(TypeError, match="collides"):
         with_skills(reg, server_name="skill-docs")
 
@@ -113,3 +111,12 @@ async def test_attach_before_a_loop_and_failed_toggles() -> None:
     ctx.attach(Failing())
     await ctx.settled()
     assert await handler(ctx, "skills", "load_skill")({"name": "docs"})
+
+
+async def test_any_live_session_is_accepted_even_with_option_overrides() -> None:
+    reg = support()
+    live = reg.session(budget=4000)  # per-session overrides make a configured copy of the registry
+    live.load("docs")
+    ctx = with_skills(reg, session=live)
+    assert ctx.session is live
+    assert ctx.session.has("docs")

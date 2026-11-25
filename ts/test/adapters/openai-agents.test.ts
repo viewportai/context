@@ -3,9 +3,9 @@ import { trace } from "@viewportai/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineSkill, type Session, SkillRegistry } from "../../src/index.js";
-import { coreTools, scriptedModel, withSkills } from "../../src/openai-agents/index.js";
+import { coreTools, runOptions, scriptedModel, withSkills } from "../../src/openai-agents/index.js";
 import { call, load, say, script } from "../../src/testing/index.js";
-import { REFUND_TOOLS, support } from "./fixtures.js";
+import { REFUND_TOOLS, spiedSupport, support } from "./fixtures.js";
 
 const refundScript = () =>
   script(load("refunds"), call("lookup_order", { order_id: "A-1001" }), say("Refund on its way."));
@@ -36,23 +36,23 @@ describe("openai-agents: withSkills", () => {
   });
 
   it("refuses an unbound call through the guard and never runs the tool", async () => {
-    let ran = false;
-    const skills = support();
-    const original = skills.tools.get("issue_refund");
-    if (original) {
-      const exec = original.execute;
-      (original as { execute: typeof exec }).execute = async (a, c) => {
-        ran = true;
-        return exec(a, c);
-      };
-    }
+    const { registry: skills, runs } = spiedSupport();
     const model = scriptedModel(script(call("issue_refund", { order_id: "A-1001", amount: 5 }), say("Sorry.")));
     const agent = withSkills(skills, new Agent({ name: "support", model }));
     // Visibility: the runner itself rejects a call to a tool it did not enable (ModelBehaviorError).
     await expect(run(agent, "Refund A-1001", { context: skills.session() })).rejects.toThrow(
       /Tool issue_refund not found/,
     );
-    expect(ran).toBe(false);
+    expect(runs.count).toBe(0);
+    // With runOptions the model reads Context's refusal and the run continues.
+    const model2 = scriptedModel(script(call("issue_refund", { order_id: "A-1001", amount: 5 }), say("Sorry.")));
+    const agent2 = withSkills(skills, new Agent({ name: "support", model: model2 }));
+    const ok = await run(agent2, "Refund A-1001", { context: skills.session(), ...runOptions(skills) });
+    expect(ok.finalOutput).toBe("Sorry.");
+    expect(outputs(ok.newItems.map((i) => i.rawItem))).toContain(
+      "issue_refund is not available. Load the refunds skill first.",
+    );
+    expect(runs.count).toBe(0);
     // Execution: the declared tool refuses on its own when invoked while unbound (a runner that skips isEnabled).
     const t = agent.tools.find((x) => x.name === "issue_refund");
     const session = skills.session();
@@ -62,7 +62,7 @@ describe("openai-agents: withSkills", () => {
       JSON.stringify({ order_id: "A-1001", amount: 5 }),
     );
     expect(out).toBe("issue_refund is not available. Load the refunds skill first.");
-    expect(ran).toBe(false);
+    expect(runs.count).toBe(0);
   });
 
   it("emits skill_load into a core trace() scope", async () => {
@@ -139,5 +139,20 @@ describe("openai-agents: withSkills", () => {
     expect(seen).toEqual([session]);
     const declared = agent.tools.find((t) => t.name === "lookup_order") as { strict?: boolean };
     expect(declared.strict).toBe(true);
+  });
+
+  it("rebuilds a session from the run's history items, and composes a user's tool error formatter", async () => {
+    const skills = support();
+    const agent = withSkills(skills, new Agent({ name: "support", model: scriptedModel(refundScript()) }));
+    const result = await run(agent, "Refund A-1001", { context: skills.session() });
+    expect(skills.session({ messages: result.history }).loadedNames).toEqual(["refunds"]);
+    const opts = runOptions(skills, { toolErrorFormatter: ({ kind }) => `mine: ${kind}` });
+    const common = { toolType: "function" as const, callId: "c", defaultMessage: "d" };
+    expect(opts.toolErrorFormatter({ ...common, kind: "tool_not_found", toolName: "issue_refund" })).toMatch(
+      /Load the refunds skill/,
+    );
+    expect(opts.toolErrorFormatter({ ...common, kind: "tool_not_found", toolName: "other" })).toBe(
+      "mine: tool_not_found",
+    );
   });
 });

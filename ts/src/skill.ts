@@ -204,6 +204,11 @@ export function parseSkill(text: string, options: ParseOptions = {}): ParseResul
   }
   const body = text.slice(m[0].length);
 
+  const guard = yamlGuard(m[1] ?? "", "Frontmatter");
+  if (guard) {
+    issues.push(at("", guard.code, guard.message, 2));
+    return skip();
+  }
   let doc: YamlDocument;
   try {
     doc = loadYaml(m[1] ?? "", file === undefined ? {} : { file });
@@ -239,7 +244,19 @@ export function parseSkill(text: string, options: ParseOptions = {}): ParseResul
   if (options.sidecar) {
     const sideFile = options.sidecar.file;
     let side: YamlDocument | undefined;
+    const sideGuard = yamlGuard(options.sidecar.text, "agents/viewport.yaml");
     try {
+      if (sideGuard)
+        throw {
+          issues: [
+            {
+              path: "",
+              code: sideGuard.code,
+              message: sideGuard.message,
+              ...(sideFile !== undefined && { file: sideFile }),
+            },
+          ],
+        };
       side = loadYaml(options.sidecar.text, sideFile === undefined ? {} : { file: sideFile });
     } catch (err) {
       const fromYaml = (err as { issues?: SpecIssue[] }).issues;
@@ -329,4 +346,39 @@ export function parseSkill(text: string, options: ParseOptions = {}): ParseResul
 /** The top-level key an issue is about (`tools` for `tools[0]`, the missing key for `required`). */
 function rootKey(i: SpecIssue): string {
   return /^[^.[]*/.exec(i.path)?.[0] ?? "";
+}
+
+/** Largest frontmatter or sidecar accepted, in UTF-16 code units (real ones are a few hundred bytes). */
+export const MAX_YAML_CHARS = 65_536;
+/** Deepest flow nesting (`[` / `{`) accepted. Real frontmatter nests a few levels; parsers slow down badly past this. */
+export const MAX_YAML_DEPTH = 64;
+
+/**
+ * Cheap limits checked before the YAML parser runs, so a hostile SKILL.md cannot make loading slow (deeply nested flow
+ * collections are quadratic in some parsers). Quotes and comments are skipped. Same rules in Python.
+ */
+function yamlGuard(text: string, what: string): { code: string; message: string } | undefined {
+  if (text.length > MAX_YAML_CHARS) {
+    return { code: "context.yaml_too_large", message: `${what} is larger than ${MAX_YAML_CHARS} characters.` };
+  }
+  let depth = 0;
+  let quote: string | undefined;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote !== undefined) {
+      if (quote === '"' && c === "\\") i++;
+      else if (c === quote) quote = undefined;
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === "#" && (i === 0 || /\s/.test(text[i - 1] as string))) {
+      const nl = text.indexOf("\n", i);
+      i = nl === -1 ? text.length : nl;
+    } else if (c === "[" || c === "{") {
+      if (++depth > MAX_YAML_DEPTH) {
+        return { code: "context.yaml_too_deep", message: `${what} nests deeper than ${MAX_YAML_DEPTH} levels.` };
+      }
+    } else if ((c === "]" || c === "}") && depth > 0) depth--;
+  }
+  return undefined;
 }

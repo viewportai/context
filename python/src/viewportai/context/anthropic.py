@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal
 
 from ._loop import HostLoop
-from ._shapes import as_list, as_map
+from ._shapes import as_list, as_map, to_plain
 from .render.anthropic import anthropic_tool_result, render_anthropic
 
 if TYPE_CHECKING:
@@ -40,7 +40,7 @@ def _answered(messages: Sequence[object]) -> set[str]:
     """Ids of ``tool_use`` blocks that already have a ``tool_result``."""
     ids: set[str] = set()
     for m in messages:
-        msg = as_map(m)
+        msg = as_map(to_plain(m))
         blocks = as_list(msg.get("content")) if msg is not None else None
         for b in blocks or []:
             block = as_map(b)

@@ -1,8 +1,15 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+// Every temp dir a test (or the public skillsDir helper) creates lands here, inside the repo, and the global teardown
+// deletes the whole directory, so a test run leaves nothing in the system temp dir.
+const TMP = fileURLToPath(new URL("../.tmp/vitest", import.meta.url));
 
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
+    env: { TMPDIR: TMP, TEMP: TMP, TMP: TMP },
+    globalSetup: ["test/global-setup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

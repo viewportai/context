@@ -19,12 +19,10 @@ const out = await agent.invoke({ messages: [{ role: "user", content: "My order A
 console.log(model.boundTools); // what the model could call at each step
 assert.deepEqual(model.boundTools[0], ["load_skill"]);
 assert.deepEqual(model.boundTools[1], ["load_skill", "lookup_order", "issue_refund"]);
-assert.deepEqual(
-  out.skills?.loaded.map((e: { name: string }) => e.name),
-  ["refunds"],
-);
+assert.equal(out.messages.at(-1)?.content, "Refunded.");
+// Loaded skills are checkpointed with the thread under a private key (never part of the agent's input or output).
 const saved = await agent.getState(config);
 assert.deepEqual(
-  saved.values.skills.loaded.map((e: { name: string }) => e.name),
+  saved.values._skills.loaded.map((e: { name: string }) => e.name),
   ["refunds"],
 );

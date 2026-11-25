@@ -58,6 +58,7 @@ Steps and their `output`:
 | `load` (`skill`) | `session.load(skill)` | `{ result: LoadResult }` or `{ error: code }` |
 | `unload` (`skill`) | `session.unload(skill)` | `{ result: boolean }` or `{ error: code }` |
 | `call` (`tool`, `args`, `call_id?`) | `await session.call(tool, args, { callId })` | the ToolResult without `value` |
+| `next_step` | `session.nextStep()`: the model's next step begins (tools bound by `load_skill` in the previous step become callable) | `{ result: true }` |
 | `parallel` (`calls: [{ tool, args }]`) | start every call, then await them all | list of ToolResults without `value` |
 | `prompt` (`input?`, `extra?`, `messages?`) | `session.prompt(input, { extra, messages })` | `prompt.toJSON()` plus `render` |
 | `state` | read | `{ state, loaded: [{ name, via, tier, tokens }], visible }` |

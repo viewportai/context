@@ -1115,6 +1115,33 @@ trusting the framework. Each is covered by adapter tests against the real SDK.
 - Built-in tools bypass core's argument validation in both languages (core c0ec5dc); an explicit opt-out is
   requested from core.
 
+### Amendments from the adversarial review (2026-11-25)
+
+Behavior changes, both languages, pinned by conformance vectors where they touch the engine:
+- **Next step, not the same step.** Tools bound by a model `load_skill` become callable on the model's next step.
+  A call in the same step (parallel calls in one message) is refused with a readable message. A step starts when a
+  prompt is built; `session.next_step()` / `nextStep()` starts one by hand. Code loads apply at once. Reason: a tool
+  must not run before the model has read the skill's instructions, and adapters disagreed (some ran it).
+- **Strict replay.** `session(messages=)` / `sync` honor only tool calls in model-written messages, count a
+  `load_skill` only when its result is in the transcript, and replay input triggers over user messages in order, so a
+  session rebuilt from messages keeps trigger loads (they used to vanish on the next turn).
+- **Restored state is checked.** Entries inconsistent with their `via` (a model load of a `manual` or disallowed
+  skill, a trigger load of a non-trigger skill) are refused and listed in `session.rejected`; `requires` entries are
+  re-derived. `manual` entries are the host's own and are kept, so client-writable state must never reach `state=`.
+- **LangGraph state key is private** (`_skills`): LangChain keeps it out of the agent's input and output schemas, so
+  a client of a deployed graph cannot forge loads. Hosts read it with `get_state` / `getState`. (Was `skills`; the
+  package is unpublished, so this is not a breaking release.)
+- **OpenAI Agents:** `run_options(skills)` / `runOptions(skills)` make a call to an unloaded tool a readable refusal
+  instead of a `ModelBehaviorError` that ends the run.
+- **Limits:** registry tools may not use a built-in's name (`load_skill` or a custom `tool_name`, `search_skills`,
+  `read_skill_resource`); `SKILL.md` and `agents/viewport.yaml` must be regular files inside their skill (the sidecar
+  inside its own directory), at most 1 MiB; frontmatter and sidecar YAML at most 65,536 characters and 64 levels of
+  flow nesting, checked before parsing.
+
+Known limits after the re-review: an `unload()` from code is lost when a session is rebuilt from `messages` (the
+model's original load replays); tools are treated as immutable once registered (counts and recorded wrappers are
+cached per tool object). Both are documented in docs/concepts.
+
 ## Build status
 
 Resume from here after a restart. Checked items are committed.
@@ -1128,5 +1155,5 @@ Resume from here after a restart. Checked items are committed.
 - [x] Conformance runner (`make conformance`) both languages
 - [x] Benchmark offline arm (`bench/run.ts`), results in `bench/RESULTS.md`, no headline number on the site
 - [x] README, docs/ (index, quickstart, concepts, guides, reference; code included from examples), examples in both languages (no keys), CHANGELOG
-- [ ] `make check` green
-- [ ] Adversarial review clean
+- [x] `make check` green (2026-11-25, head aff8a54)
+- [x] Adversarial review: 1 blocker, 6 major, 9 minor fixed; re-review verified; remaining known limits documented (section 19 and amendments)

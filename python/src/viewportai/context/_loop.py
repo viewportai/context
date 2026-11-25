@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ._shapes import as_list, as_map
+from ._shapes import as_list, as_map, to_plain
 from .transcript import FoundCall, find_tool_calls
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ class LoopResult:
 
 def user_text(m: object) -> str | None:
     """The text of a user message, or ``None`` when it is not one (or only carries tool results)."""
-    msg = as_map(m)
+    msg = as_map(to_plain(m))
     if msg is None or msg.get("role") != "user":
         return None
     content = msg.get("content")

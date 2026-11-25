@@ -83,6 +83,8 @@ async def test_sessions_bind_tenant_tools_on_load() -> None:
     s = acme.session()
     assert (await s.call("crm_lookup")).refused is True
     await s.call("load_skill", name="crm")
+    assert (await s.call("crm_lookup")).refused is True  # the same model step: the instructions are not read yet
+    s.next_step()
     assert (await s.call("crm_lookup")).ok is True
 
 

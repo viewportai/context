@@ -17,4 +17,10 @@ registered; Claude Code's own tools and your other MCP servers are never touched
 
 After loading or unloading skills from code, call `refresh()`. Save `ctx.session.state` to resume a conversation.
 
+Two limits of this SDK path. Context's system prompt is fixed when you call `withSkills` (Claude Code owns the prompt
+after that), so skills loaded by a trigger or code mid-run reach the model through their tools' server, not through
+the system prompt; prefer model loads (`load_skill`) here, whose instructions arrive in the tool result. And when no
+system prompt is given, the adapter appends Context's prompt to the `claude_code` preset, which is Claude Code's
+default behavior and cost profile; pass your own `systemPrompt` to change that.
+
 The example drives the servers through an in-memory MCP client because a real run needs Claude Code and a key.

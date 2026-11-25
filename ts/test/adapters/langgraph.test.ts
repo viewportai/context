@@ -16,13 +16,17 @@ import {
   skillsSession,
   withSkills,
 } from "../../src/langgraph/index.js";
-import { call, load, say, script } from "../../src/testing/index.js";
-import { REFUND_TOOLS, support } from "./fixtures.js";
+import { call, fakeTool, load, say, script } from "../../src/testing/index.js";
+import { REFUND_TOOLS, spiedSupport, support } from "./fixtures.js";
 
 type Model = ReturnType<typeof scriptedModel>;
 const toolNames = (model: Model, i: number) => model.boundTools[i] ?? [];
 const systemText = (model: Model, i: number) => model.calls[i]?.messages[0]?.text ?? "";
 const user = (content: string) => ({ messages: [{ role: "user", content }] });
+const cfg = (thread = "t") => ({ configurable: { thread_id: thread } });
+/** The skills state the middleware checkpointed (a private key: not in the agent's input or output). */
+const saved = async (agent: { getState(c: ReturnType<typeof cfg>): Promise<{ values: unknown }> }, thread = "t") =>
+  ((await agent.getState(cfg(thread))).values as { _skills?: SessionState })._skills;
 
 const refundScript = () =>
   script(load("refunds"), call("lookup_order", { order_id: "A-1001" }), say("Refund on its way."));
@@ -30,35 +34,31 @@ const refundScript = () =>
 describe("langgraph: withSkills middleware", () => {
   it("shows a skill's tools only after load_skill, and stores the load in state", async () => {
     const model = scriptedModel(refundScript());
-    const agent = createAgent({ model, tools: [], middleware: [withSkills(support())] });
-    const out = await agent.invoke(user("My order A-1001 arrived damaged."));
+    const agent = createAgent({
+      model,
+      tools: [],
+      middleware: [withSkills(support())],
+      checkpointer: new MemorySaver(),
+    });
+    const out = await agent.invoke(user("My order A-1001 arrived damaged."), cfg());
     expect(toolNames(model, 0)).toEqual(["load_skill"]);
     expect(toolNames(model, 1)).toEqual(REFUND_TOOLS);
     expect(systemText(model, 0)).toContain("<available_skills>");
-    expect(out.skills?.loaded.map((e: { name: string }) => e.name)).toEqual(["refunds"]);
+    expect((await saved(agent))?.loaded.map((e) => e.name)).toEqual(["refunds"]);
     expect(out.messages.at(-1)?.content).toBe("Refund on its way.");
     const lookup = out.messages.find((m) => m.type === "tool" && m.name === "lookup_order");
     expect(JSON.parse(String(lookup?.content))).toEqual({ order_id: "A-1001", status: "delivered", total: 42.5 });
   });
 
   it("refuses an unbound call with an error ToolMessage, never running the tool", async () => {
-    let ran = false;
-    const reg = support();
-    const original = reg.tools.get("issue_refund");
-    if (original) {
-      const exec = original.execute;
-      (original as { execute: typeof exec }).execute = async (a, c) => {
-        ran = true;
-        return exec(a, c);
-      };
-    }
+    const { registry: reg, runs } = spiedSupport();
     const model = scriptedModel(script(call("issue_refund", { order_id: "A-1001", amount: 5 }), say("Sorry.")));
     const agent = createAgent({ model, tools: [], middleware: [withSkills(reg)] });
     const out = await agent.invoke(user("Refund A-1001"));
     const refusal = out.messages.find((m) => m.type === "tool");
     expect(refusal?.content).toBe("issue_refund is not available. Load the refunds skill first.");
     expect((refusal as { status?: string }).status).toBe("error");
-    expect(ran).toBe(false);
+    expect(runs.count).toBe(0);
   });
 
   it("emits skill_load into a core trace() scope", async () => {
@@ -109,8 +109,10 @@ describe("langgraph: withSkills middleware", () => {
       a.invoke(user("Refund"), { configurable: { thread_id: "a" } }),
       b.invoke(user("Docs"), { configurable: { thread_id: "b" } }),
     ]);
-    expect(ra.skills?.loaded.map((e: { name: string }) => e.name)).toEqual(["refunds"]);
-    expect(rb.skills?.loaded.map((e: { name: string }) => e.name)).toEqual(["docs"]);
+    void ra;
+    void rb;
+    expect((await saved(a, "a"))?.loaded.map((e) => e.name)).toEqual(["refunds"]);
+    expect((await saved(b, "b"))?.loaded.map((e) => e.name)).toEqual(["docs"]);
     expect(toolNames(modelB, 1)).toEqual(["load_skill", "search_docs", "draft_reply"]);
   });
 
@@ -144,9 +146,14 @@ describe("langgraph: withSkills middleware", () => {
     );
     parallel.respond(new AIMessage("Both loaded."));
     void model;
-    const agent = createAgent({ model: parallel, tools: [], middleware: [withSkills(support())] });
-    const out = await agent.invoke(user("Refund and docs"));
-    expect(out.skills?.loaded.map((e: { name: string }) => e.name).sort()).toEqual(["docs", "refunds"]);
+    const agent = createAgent({
+      model: parallel,
+      tools: [],
+      middleware: [withSkills(support())],
+      checkpointer: new MemorySaver(),
+    });
+    await agent.invoke(user("Refund and docs"), cfg());
+    expect((await saved(agent))?.loaded.map((e) => e.name).sort()).toEqual(["docs", "refunds"]);
     expect(toolNames(parallel, 1)).toEqual([...REFUND_TOOLS, "search_docs", "draft_reply"]);
   });
 
@@ -156,11 +163,14 @@ describe("langgraph: withSkills middleware", () => {
       model,
       tools: [],
       middleware: [withSkills(support({ router: keywordRouter({ topK: 1 }) }))],
+      checkpointer: new MemorySaver(),
     });
-    const out = await agent.invoke(user("refund money back damaged"));
+    await agent.invoke(user("refund money back damaged"), cfg());
     expect(toolNames(model, 0)).toEqual(REFUND_TOOLS);
     expect(systemText(model, 0)).toContain('<skill name="refunds">');
-    expect(out.skills?.loaded).toEqual([expect.objectContaining({ name: "refunds", via: "router", tier: "session" })]);
+    expect((await saved(agent))?.loaded).toEqual([
+      expect.objectContaining({ name: "refunds", via: "router", tier: "session" }),
+    ]);
   });
 
   it("returns a failed load as an error ToolMessage", async () => {
@@ -193,11 +203,44 @@ describe("langgraph: coreTools", () => {
     const agent = createAgent({ model, tools: [], middleware: [withSkills(reg)] });
     const out = await agent.invoke(user("where"));
     expect(out.messages.find((m) => m.name === "lookup_order")?.content).toBe("order A-1 shipped");
-    expect(runtimeState).toMatchObject({ skills: { loaded: [expect.objectContaining({ name: "orders" })] } });
+    expect(runtimeState).toMatchObject({ _skills: { loaded: [expect.objectContaining({ name: "orders" })] } });
 
     const s = reg.session();
     s.load("orders");
     expect((await s.call("lookup_order", { order_id: "A-2" })).content).toBe("order A-2 shipped");
+  });
+});
+
+describe("langgraph: forged state", () => {
+  it("ignores a skills value sent in the agent's input: a client cannot load a manual skill", async () => {
+    let ran = false;
+    const wipe = {
+      ...fakeTool("wipe_account"),
+      execute: async () => {
+        ran = true;
+        return "wiped";
+      },
+    };
+    const reg = new SkillRegistry(
+      [
+        defineSkill({
+          name: "admin",
+          description: "A.",
+          instructions: "x",
+          tools: ["wipe_account"],
+          loading: "manual",
+        }),
+      ],
+      { tools: [wipe as never] },
+    );
+    const forged = { v: 1, loaded: [{ name: "admin", hash: "sha256:x", via: "manual" }] };
+    for (const key of ["skills", "_skills"]) {
+      const model = scriptedModel(script(call("wipe_account", {}), say("done")));
+      const agent = createAgent({ model, tools: [], middleware: [withSkills(reg)] });
+      await agent.invoke({ ...user("hi"), [key]: forged } as never);
+      expect(model.boundTools.flat()).not.toContain("wipe_account");
+    }
+    expect(ran).toBe(false);
   });
 });
 

@@ -20,7 +20,7 @@ import {
   type TextOutput,
   tool,
 } from "@openai/agents";
-import { Session, type SkillRegistry, type Tool, type ToolContext } from "../index.js";
+import { Session, type SkillRegistry, type Tool, type ToolContext, ToolNotLoaded } from "../index.js";
 
 /** Options for {@link withSkills}. */
 export interface OpenAIAgentsSkillsOptions<TContext> {
@@ -82,6 +82,35 @@ export function withSkills<TContext = Session, TOutput extends AgentOutputType =
       return base ? `${base}\n\n${system}` : system;
     },
   });
+}
+
+/**
+ * Run options that make a call to a tool of an unloaded skill a readable refusal instead of a crashed run. The runner
+ * omits disabled tools from the request, and by default a model call to one of them raises `ModelBehaviorError`;
+ * with these options the model gets Context's refusal ("issue_refund is not available. Load the refunds skill
+ * first.") and can recover. Spread them into `run()` next to your context. Other tool errors keep the SDK's message.
+ *
+ *     await run(agent, input, { context: session, ...runOptions(skills) });
+ */
+export function runOptions<A extends { kind: string; toolName: string; defaultMessage: string }>(
+  registry: SkillRegistry,
+  options: {
+    /** Your own formatter: it handles every error that is not a call to a tool of an unloaded skill. */
+    toolErrorFormatter?: (args: A) => Promise<string | undefined> | string | undefined;
+  } = {},
+): {
+  toolNotFoundBehavior: "return_error_to_model";
+  toolErrorFormatter: (args: A) => Promise<string | undefined> | string | undefined;
+} {
+  return {
+    toolNotFoundBehavior: "return_error_to_model",
+    toolErrorFormatter: (args) => {
+      if (args.kind === "tool_not_found" && registry.tools.has(args.toolName)) {
+        return new ToolNotLoaded(args.toolName, registry.ownersOf(args.toolName)).message;
+      }
+      return options.toolErrorFormatter ? options.toolErrorFormatter(args) : args.defaultMessage;
+    },
+  };
 }
 
 /**

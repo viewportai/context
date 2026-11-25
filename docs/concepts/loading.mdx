@@ -59,6 +59,17 @@ deterministic), and `load_skill` takes a plain name.
 
 Every model load is a `load_skill` call and result in the conversation, and triggers are functions of the
 conversation. So a session can be rebuilt from any message list (Anthropic, OpenAI, AI SDK, LangChain and Pydantic
-AI shapes) with no extra storage. Router picks and code loads are not in the transcript: adapters keep them in the
-framework's state, or you pass the saved `state`. The registry holds no per-conversation state, so one registry
+AI shapes) with no extra storage. Replay is strict: only tool calls in messages the model wrote count, a `load_skill`
+counts only once its result is in the transcript (an aborted step loaded nothing), and input triggers fire again for
+each user message, in order. Router picks and code loads are not in the transcript: adapters keep them in the
+framework's state, or you pass the saved `state`.
+
+One limit: an `unload()` from code is not in the transcript, so a session rebuilt from `messages` replays the
+model's original `load_skill` and loads the skill again, even with `state` passed. If your host unloads skills, persist
+the session's `state` and rebuild from it without replaying the messages, or unload again after rebuilding.
+
+Saved state is checked when it is restored: a model or router load of a skill the model may not load, or a trigger
+load of a skill that is not a trigger skill, is refused and listed in `session.rejected`. Code loads (`via: manual`)
+are your own decision and are kept, so never let a client write the state you pass in: the LangGraph adapter keeps it
+under a private graph key for exactly that reason. The registry holds no per-conversation state, so one registry
 serves every request in a process.

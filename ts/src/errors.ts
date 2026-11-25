@@ -51,9 +51,13 @@ export class ToolNotLoaded extends ContextError {
   readonly tool: string;
   /** Skills that bind it, sorted. Loading any one makes the tool callable. */
   readonly skills: readonly string[];
-  constructor(tool: string, skills: readonly string[]) {
+  constructor(tool: string, skills: readonly string[], options: { nextStep?: string } = {}) {
     const which = skills.length === 1 ? `the ${skills[0]} skill` : `one of these skills: ${skills.join(", ")}`;
-    super("context.tool_not_loaded", `${tool} is not available. Load ${which} first.`, { details: { tool, skills } });
+    const message =
+      options.nextStep !== undefined
+        ? `${tool} is not available yet: the ${options.nextStep} skill was loaded in this same step. Read its instructions, then call ${tool} in your next step.`
+        : `${tool} is not available. Load ${which} first.`;
+    super("context.tool_not_loaded", message, { details: { tool, skills } });
     this.tool = tool;
     this.skills = skills;
   }

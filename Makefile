@@ -28,9 +28,13 @@ types-py:
 
 test: test-ts test-py
 test-ts:
-	cd ts && $(PNPM) exec vitest run --coverage
+	cd ts && $(PNPM) exec vitest run --coverage --exclude test/perf.test.ts
+	# Timing targets (DESIGN 10) run alone, so the rest of the suite does not compete for the CPU.
+	cd ts && $(PNPM) exec vitest run test/perf.test.ts
 test-py:
 	cd python && $(UV) run pytest
+	# Timing targets (DESIGN 10) run alone, so the rest of the suite does not compete for the CPU.
+	cd python && $(UV) run pytest -m perf -q --no-cov
 
 conformance:
 	node scripts/conformance.mjs

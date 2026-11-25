@@ -151,3 +151,28 @@ describe("exportSkills", () => {
     );
   });
 });
+
+describe("confined skill files", () => {
+  it("refuses a sidecar symlinked outside its skill or that is not a regular file", async () => {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { execFileSync } = await import("node:child_process");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "viewport-confined-"));
+    try {
+      const outside = path.join(root, "outside.yaml");
+      await fs.writeFile(outside, "secret_api_key: x\n");
+      const skill = path.join(root, "skills", "a");
+      await fs.mkdir(path.join(skill, "agents"), { recursive: true });
+      await fs.writeFile(path.join(skill, "SKILL.md"), "---\nname: a\ndescription: A.\n---\nBody.\n");
+      await fs.symlink(outside, path.join(skill, "agents", "viewport.yaml"));
+      await expect(loadSkills(path.join(root, "skills"))).rejects.toThrow(/outside/);
+      await fs.rm(path.join(skill, "agents", "viewport.yaml"));
+      // A FIFO in place of the sidecar used to block the load forever.
+      execFileSync("mkfifo", [path.join(skill, "agents", "viewport.yaml")]);
+      await expect(loadSkills(path.join(root, "skills"))).rejects.toThrow(/not a regular file/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+});

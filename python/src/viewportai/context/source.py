@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Final, Protocol, cast, runtime_checkable
 
 from .errors import ContextError
 
@@ -180,44 +181,70 @@ def from_dir(
     return DirSource(root, recursive=recursive, shadowable=shadowable, optional=optional)
 
 
+def _is_real_dir(file: str) -> bool:
+    """False when the file's directory might hold symlinks in its path (``agents/`` can be a link); true only for
+    a file directly in a scanned skill directory (``.../<skill>/SKILL.md``)."""
+    return os.path.basename(file) == _SKILL_FILE
+
+
+def _read_confined(within: str, file: str, *, optional: bool) -> str | None:
+    """Read a skill file confined to ``within``: the real path must stay inside it, it must be a regular file (a FIFO
+    or device would block the load), and at most 1 MiB. ``None`` when it does not exist and ``optional`` is set."""
+    if optional and not os.path.lexists(file):
+        return None
+    try:
+        # A file directly in a directory whose path is already real (the scan walks real paths) is real unless it
+        # is itself a symlink: skip the per-component lstat calls of realpath for the common case.
+        real = os.path.realpath(file, strict=True) if os.path.islink(file) or not _is_real_dir(file) else file
+    except FileNotFoundError:
+        if optional:
+            return None
+        raise
+    if not _inside(within, real):
+        raise ContextError(
+            "context.symlink_outside_root", f'{file} is a symlink outside "{within}". Refusing to load it.'
+        )
+    info = os.stat(real)
+    if not stat.S_ISREG(info.st_mode):
+        raise ContextError("context.skill_not_a_file", f"{file} is not a regular file.")
+    if info.st_size > MAX_FILE_BYTES:
+        raise ContextError("context.skill_too_large", f"{file} is larger than 1 MiB.")
+    return Path(real).read_text(encoding="utf-8", errors="replace")
+
+
 def _read_skill_dir(real_root: str, directory: str) -> RawSkill:
     file = os.path.join(directory, _SKILL_FILE)
-    real = os.path.realpath(file)
-    if not _inside(real_root, real):
-        raise ContextError(
-            "context.symlink_outside_root", f'{file} is a symlink outside "{real_root}". Refusing to load it.'
-        )
-    if os.path.getsize(real) > MAX_FILE_BYTES:
-        raise ContextError("context.skill_too_large", f"{file} is larger than 1 MiB.")
-    text = Path(real).read_text(encoding="utf-8", errors="replace")
+    text = cast("str", _read_confined(real_root, file, optional=False))
     sidecar_file = os.path.join(directory, *_SIDECAR)
-    try:
-        sidecar_text: str | None = Path(sidecar_file).read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        sidecar_text = None
+    # The sidecar must stay inside its own skill directory, not merely inside the source root.
+    sidecar_text = (
+        _read_confined(os.path.realpath(directory), sidecar_file, optional=True)
+        if os.path.lexists(sidecar_file)
+        else None
+    )
     resources: list[str] = []
-    real_dir = os.path.realpath(directory)
 
-    def walk(d: str, depth: int) -> None:
+    def walk(d: str, prefix: str, depth: int) -> None:
         if depth > MAX_DEPTH:
             return
         for e in sorted(os.scandir(d), key=lambda e: e.name):
-            if e.name.startswith(".") or len(resources) >= MAX_RESOURCES:
+            name = e.name
+            if name.startswith(".") or len(resources) >= MAX_RESOURCES:
                 continue
-            rel = os.path.relpath(os.path.join(d, e.name), directory).replace(os.sep, "/")
+            rel = prefix + name
             if e.is_dir(follow_symlinks=False):
-                walk(os.path.join(d, e.name), depth + 1)
+                walk(e.path, rel + "/", depth + 1)
             elif rel in (_SKILL_FILE, "agents/viewport.yaml"):
                 continue
             elif e.is_file(follow_symlinks=False):
                 resources.append(rel)
             elif e.is_symlink():
                 # Listed only when it points at a regular file inside the skill directory.
-                target = os.path.realpath(os.path.join(d, e.name))
-                if _inside(real_dir, target) and os.path.isfile(target):
+                target = os.path.realpath(e.path)
+                if _inside(os.path.realpath(directory), target) and os.path.isfile(target):
                     resources.append(rel)
 
-    walk(directory, 0)
+    walk(directory, "", 0)
     return RawSkill(
         text=text,
         file=file,

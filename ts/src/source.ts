@@ -128,20 +128,40 @@ function inside(path: Path, dir: string, target: string): boolean {
   return target.startsWith(dir + path.sep);
 }
 
-async function readSkillDir(fs: Fs, path: Path, realRoot: string, dir: string): Promise<RawSkill> {
-  const file = path.join(dir, "SKILL.md");
-  const real = await fs.realpath(file);
-  if (!inside(path, realRoot, real)) {
+/**
+ * Read a skill file confined to `within`: the real path must stay inside it, it must be a regular file (a FIFO or
+ * device would block the load), and at most 1 MiB. Undefined when it does not exist and `optional` is set.
+ */
+async function readConfined(
+  fs: Fs,
+  path: Path,
+  within: string,
+  file: string,
+  optional: boolean,
+): Promise<string | undefined> {
+  const real = await fs.realpath(file).catch((err: NodeJS.ErrnoException) => {
+    if (optional && err.code === "ENOENT") return undefined;
+    throw err;
+  });
+  if (real === undefined) return undefined;
+  if (!inside(path, within, real)) {
     throw new ContextError(
       "context.symlink_outside_root",
-      `${file} is a symlink outside "${realRoot}". Refusing to load it.`,
+      `${file} is a symlink outside "${within}". Refusing to load it.`,
     );
   }
   const stat = await fs.stat(real);
+  if (!stat.isFile()) throw new ContextError("context.skill_not_a_file", `${file} is not a regular file.`);
   if (stat.size > MAX_FILE_BYTES) throw new ContextError("context.skill_too_large", `${file} is larger than 1 MiB.`);
-  const text = await fs.readFile(real, "utf8");
+  return fs.readFile(real, "utf8");
+}
+
+async function readSkillDir(fs: Fs, path: Path, realRoot: string, dir: string): Promise<RawSkill> {
+  const file = path.join(dir, "SKILL.md");
+  const text = (await readConfined(fs, path, realRoot, file, false)) as string;
   const sidecarFile = path.join(dir, "agents", "viewport.yaml");
-  const sidecarText = await fs.readFile(sidecarFile, "utf8").catch(() => undefined);
+  // The sidecar must stay inside its own skill directory, not merely inside the source root.
+  const sidecarText = await readConfined(fs, path, await fs.realpath(dir), sidecarFile, true);
   const resources: string[] = [];
   const walk = async (d: string, depth: number): Promise<void> => {
     if (depth > MAX_DEPTH) return;

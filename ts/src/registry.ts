@@ -1,4 +1,4 @@
-import { skillBlock, skillSection } from "./builtins.js";
+import { RESOURCE_TOOL, SEARCH_TOOL, skillBlock, skillSection } from "./builtins.js";
 import { catalogEntry } from "./catalog.js";
 import {
   type ContextConfig,
@@ -407,8 +407,16 @@ export function toolTexts(registry: SkillRegistry): string[] {
 }
 
 /** Resolve and validate session options against a set of skills. Throws SpecError for unknown names. */
-function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names">): ResolvedOptions {
+function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "tools">): ResolvedOptions {
   const issues: SpecIssue[] = [];
+  // A registry tool named like a built-in would shadow it, and count as always bound (no guard).
+  for (const reserved of [o.toolName ?? "load_skill", SEARCH_TOOL, RESOURCE_TOOL]) {
+    if (i.tools.has(reserved)) {
+      issues.push(
+        toolIssue(reserved, `Tool name "${reserved}" is reserved for Context's built-in tool. Rename your tool.`),
+      );
+    }
+  }
   for (const key of ["always", "required", "allow"] as const) {
     for (const n of o[key] ?? []) {
       if (!i.skills.has(n)) {

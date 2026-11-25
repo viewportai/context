@@ -52,6 +52,7 @@ describe("Session loading", () => {
     expect(refused.refused).toBe(true);
     expect(refused.content).toBe("search_docs is not available. Load the docs skill first.");
     await s.call("load_skill", { name: "docs" });
+    s.nextStep();
     const ok = await s.call("search_docs", { query: "x" });
     expect(ok.ok).toBe(true);
     expect(ok.value).toEqual(["Result for x"]);
@@ -182,7 +183,18 @@ describe("triggers, routers and state", () => {
       ],
       [{ role: "ai", tool_calls: [{ id: "t1", name: "load_skill", args: { name: "docs" } }] }],
     ];
-    for (const messages of shapes) expect(r.session({ messages }).loadedNames).toEqual(["docs"]);
+    // Each with its result in that shape: a load the model never saw the result of did not happen.
+    const results: unknown[] = [
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] },
+      { role: "tool", tool_call_id: "t1", content: "ok" },
+      { type: "function_call_output", call_id: "t1", output: "ok" },
+      { role: "tool", content: [{ type: "tool-result", toolCallId: "t1", toolName: "load_skill", output: "ok" }] },
+      { role: "tool", tool_call_id: "t1", content: "ok" },
+    ];
+    shapes.forEach((messages, i) => {
+      expect(r.session({ messages }).loadedNames).toEqual([]);
+      expect(r.session({ messages: [...messages, results[i]] }).loadedNames).toEqual(["docs"]);
+    });
   });
 
   it("emits skill_load and context_assembly events to the ambient sink", async () => {

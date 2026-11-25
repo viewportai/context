@@ -77,9 +77,12 @@ export function fakeTool(name: string): Tool {
   } as unknown as Tool;
 }
 
+const TEMP_DIRS = new Set<string>();
+let cleanupRegistered = false;
+
 /**
  * Write real SKILL.md files (plus optional sidecar and extra files) into a fresh temp directory and return its path,
- * so tests exercise the real parser. Node only.
+ * so tests exercise the real parser. Node only. Every directory it creates is removed when the process exits.
  *
  *     const skills = await loadSkills(await skillsDir({ refunds: { description: "Refund orders.", tools: ["issue_refund"] } }), { tools });
  */
@@ -90,6 +93,14 @@ export async function skillsDir(
   const os = await import("node:os");
   const path = await import("node:path");
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "viewport-skills-"));
+  TEMP_DIRS.add(root);
+  if (!cleanupRegistered) {
+    cleanupRegistered = true;
+    const { rmSync } = await import("node:fs");
+    process.once("exit", () => {
+      for (const d of TEMP_DIRS) rmSync(d, { recursive: true, force: true });
+    });
+  }
   for (const [name, s] of Object.entries(spec)) {
     const dir = path.join(root, name);
     await fs.mkdir(dir, { recursive: true });

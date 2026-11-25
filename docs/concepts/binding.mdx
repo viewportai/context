@@ -20,6 +20,15 @@ or `unbound: "ambient"`, for tools that should always be visible.
    on, `issue_refund is not available. Load the refunds skill first.` It composes with Viewport HITL's approval gate
    in any order.
 
+## The next step, not the same one
+
+A skill's tools become callable on the model's next step, after it has read the instructions that arrived with
+`load_skill`. A tool called in the same step as the load that binds it (parallel tool calls in one model message) is
+refused: "issue_refund is not available yet: the refunds skill was loaded in this same step. Read its instructions,
+then call issue_refund in your next step." Every adapter judges each call against the state the model saw when it
+wrote the call. A step starts when the next prompt is built; `session.next_step()` (`nextStep()`) does it by hand for
+hosts that dispatch several steps without building a prompt. Loads from code (`session.load`) apply at once.
+
 ## Exposure modes and the cache
 
 Changing the tool list is the most expensive cache event on most providers. `expose` makes the trade explicit:
@@ -32,3 +41,10 @@ Changing the tool list is the most expensive cache event on most providers. `exp
 
 The default, `auto`, resolves per provider: `deferred` for Anthropic, `bound` everywhere else. The
 [benchmark](https://github.com/viewportai/context/blob/main/bench/RESULTS.md) reports all three on the same tasks.
+
+## Tools are values
+
+Treat a tool as immutable once a registry has it. Context counts each tool's schema once per process and reuses the
+count and the recorded wrapper for every session and tenant (keyed by the tool object), so changing a registered
+tool's `description` or `input_schema` later is not seen. Register a new tool object, in a new registry, instead.
+

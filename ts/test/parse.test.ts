@@ -97,3 +97,17 @@ describe("defineSkill", () => {
     expect(defineSkill({ name: "ok", description: "x", instructions: "y" }).instructions).toBe("y");
   });
 });
+
+describe("YAML limits", () => {
+  it("rejects deeply nested or oversized frontmatter before parsing, fast", () => {
+    const deep = `---\nname: a\ndescription: A.\nmetadata: ${"[".repeat(16_000)}${"]".repeat(16_000)}\n---\n`;
+    const t0 = performance.now();
+    const r = parseSkill(deep, { dirName: "a" });
+    expect(performance.now() - t0).toBeLessThan(500);
+    expect(r.issues.map((i) => i.code)).toEqual(["context.yaml_too_deep"]);
+    const quoted = `---\nname: a\ndescription: "${"[".repeat(100)}"\n---\n`;
+    expect(parseSkill(quoted, { dirName: "a" }).issues).toEqual([]);
+    const big = `---\nname: a\ndescription: A.\nlicense: ${"x".repeat(70_000)}\n---\n`;
+    expect(parseSkill(big, { dirName: "a" }).issues.map((i) => i.code)).toEqual(["context.yaml_too_large"]);
+  });
+});

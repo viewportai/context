@@ -7,6 +7,8 @@ can report every broken skill in one ``SpecError``.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import FrozenInstanceError, dataclass, field, replace
@@ -323,7 +325,28 @@ def skill_hash(content: Mapping[str, Any]) -> str:
     (derived from resources) and ``frontmatter_keys``, so the same skill moved between folders, or between
     frontmatter and sidecar, keeps its hash and its cached prompt prefix."""
     skip = {"location", "extensions", "scripts", "frontmatter_keys", "hash"}
-    return jcs_digest({k: v for k, v in content.items() if k not in skip})
+    hashed = {k: v for k, v in content.items() if k not in skip}
+    if _plain_for_json(hashed):
+        # Fast path: for ASCII keys, no floats and no lone surrogates, RFC 8785 is exactly compact JSON with sorted
+        # keys and unescaped Unicode, which the C encoder produces ~20x faster than the pure-Python canonicalizer.
+        text = json.dumps(hashed, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return f"sha256:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
+    return jcs_digest(hashed)
+
+
+def _plain_for_json(value: object) -> bool:
+    """True when ``value`` is made only of str, int, bool, None, lists and dicts with ASCII keys (no floats), and no
+    string holds a lone surrogate, so the fast hash equals the canonical one."""
+    if isinstance(value, str):
+        return value.isascii() or not any(0xD800 <= ord(c) <= 0xDFFF for c in value)
+    if isinstance(value, (bool, int)) or value is None:
+        return True
+    if isinstance(value, (list, tuple)):
+        return all(_plain_for_json(v) for v in cast("Sequence[object]", value))
+    if isinstance(value, Mapping):
+        items = cast("Mapping[object, object]", value).items()
+        return all(isinstance(k, str) and k.isascii() and _plain_for_json(v) for k, v in items)
+    return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,6 +360,48 @@ class ParseResult:
 
 _FRONTMATTER: Final = re.compile(r"﻿?---[ \t]*\r?\n(?:(.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 """``---`` line, YAML (possibly empty), ``---`` line. A UTF-8 BOM before the first ``---`` is allowed."""
+
+
+MAX_YAML_CHARS: Final = 65_536
+"""Largest frontmatter or sidecar accepted, in UTF-16 code units (real ones are a few hundred bytes)."""
+MAX_YAML_DEPTH: Final = 64
+"""Deepest flow nesting (``[`` / ``{``) accepted. Real frontmatter nests a few levels; parsers slow down past this."""
+
+
+def _utf16_length(text: str) -> int:
+    return len(text) + sum(1 for c in text if ord(c) > 0xFFFF)
+
+
+def yaml_guard(text: str, what: str) -> tuple[str, str] | None:
+    """Cheap limits checked before the YAML parser runs, so a hostile SKILL.md cannot make loading slow (deeply nested
+    flow collections are quadratic in some parsers). Quotes and comments are skipped. Same rules as TypeScript; the
+    size limit counts UTF-16 code units like JavaScript's ``string.length``. Returns ``(code, message)`` or ``None``."""
+    if _utf16_length(text) > MAX_YAML_CHARS:
+        return "context.yaml_too_large", f"{what} is larger than {MAX_YAML_CHARS} characters."
+    depth = 0
+    quote: str | None = None
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if quote is not None:
+            if quote == '"' and c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in ('"', "'"):
+            quote = c
+        elif c == "#" and (i == 0 or text[i - 1].isspace()):
+            nl = text.find("\n", i)
+            i = n if nl == -1 else nl
+        elif c in "[{":
+            depth += 1
+            if depth > MAX_YAML_DEPTH:
+                return "context.yaml_too_deep", f"{what} nests deeper than {MAX_YAML_DEPTH} levels."
+        elif c in "]}" and depth > 0:
+            depth -= 1
+        i += 1
+    return None
 
 
 def _root_key(issue: SpecIssue) -> str:
@@ -383,6 +448,10 @@ def parse_skill(
         return skip()
     body = text[m.end() :]
 
+    guard = yaml_guard(m.group(1) or "", "Frontmatter")
+    if guard is not None:
+        issues.append(at("", guard[0], guard[1], 2))
+        return skip()
     try:
         doc = load_yaml(m.group(1) or "", file=file)
     except SpecError as err:
@@ -412,10 +481,14 @@ def parse_skill(
     soft: list[SpecIssue] = []  # problems lenient mode may survive by ignoring a key
     if sidecar_text is not None:
         side = None
-        try:
-            side = load_yaml(sidecar_text, file=sidecar_file)
-        except SpecError as err:
-            soft.extend(err.issues)
+        side_guard = yaml_guard(sidecar_text, "agents/viewport.yaml")
+        if side_guard is not None:
+            soft.append(at("", side_guard[0], side_guard[1], None, sidecar_file))
+        else:
+            try:
+                side = load_yaml(sidecar_text, file=sidecar_file)
+            except SpecError as err:
+                soft.extend(err.issues)
         v = side.value if side is not None else None
         if side is not None and v is not None:
             if not isinstance(v, dict):

@@ -6,12 +6,22 @@ import json
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
-from ._shapes import as_list, as_map
+from ._shapes import as_list, as_map, to_plain
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
-__all__ = ["FoundCall", "find_tool_calls"]
+__all__ = [
+    "CallEvent",
+    "FoundCall",
+    "InputEvent",
+    "TranscriptEvent",
+    "answered_call_ids",
+    "find_tool_calls",
+    "is_model_message",
+    "transcript_events",
+    "user_text",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +60,7 @@ def _first(*values: object) -> Any:  # noqa: ANN401 - a JSON value of any shape
 
 def _calls_in(m: object) -> list[FoundCall]:
     """One message or item to the tool calls it contains."""
-    msg = as_map(m)
+    msg = _normalize(m)
     if msg is None:
         return []
     out: list[FoundCall] = []
@@ -108,3 +118,144 @@ def _calls_in(m: object) -> list[FoundCall]:
 def find_tool_calls(messages: Sequence[object]) -> list[FoundCall]:
     """Every tool call in a message list, in order."""
     return [call for m in messages for call in _calls_in(m)]
+
+
+def _normalize(m: object) -> Mapping[str, Any] | None:
+    """A message as a string-keyed mapping with every SDK object inside it (content blocks, ``tool_calls`` entries,
+    parts) turned into plain data: dicts holding Anthropic blocks work the same as dicts of dicts."""
+    return as_map(to_plain(m))
+
+
+def _lc_class(m: Mapping[str, Any]) -> str | None:
+    """The class name of a serialized LangChain message (``{"lc": 1, "id": [..., "AIMessage"], "kwargs": ...}``)."""
+    ident = as_list(m.get("id"))
+    if ident is not None and "lc" in m and ident:
+        return _str(ident[-1])
+    return None
+
+
+def _lc_type(m: Mapping[str, Any]) -> str | None:
+    """LangChain message instances expose ``type`` (``"ai"``, ``"human"``, ``"tool"``)."""
+    return _str(m.get("type"))
+
+
+def is_model_message(m: object) -> bool:
+    """True for a message the model wrote: only those can carry tool calls a session should honor."""
+    msg = _normalize(m)
+    if msg is None:
+        return False
+    if msg.get("role") in ("assistant", "ai"):
+        return True
+    if msg.get("type") == "function_call":  # OpenAI Responses item (the model's output)
+        return True
+    if msg.get("kind") == "response":  # Pydantic AI ModelResponse
+        return True
+    cls = _lc_class(msg)
+    if cls is not None:
+        return cls in ("AIMessage", "AIMessageChunk")
+    if _lc_type(msg) in ("ai", "AIMessageChunk"):
+        return True
+    # A serialized LangChain message without its class id: only AI messages carry tool_calls.
+    kwargs = as_map(msg.get("kwargs"))
+    return msg.get("role") is None and kwargs is not None and isinstance(kwargs.get("tool_calls"), list)
+
+
+def user_text(m: object) -> str | None:
+    """The text of a user message (any common shape), or ``None``."""
+    msg = _normalize(m)
+    if msg is None:
+        return None
+    cls = _lc_class(msg)
+    body = (as_map(msg.get("kwargs")) or {}) if cls is not None and as_map(msg.get("kwargs")) is not None else msg
+    is_user = (
+        msg.get("role") == "user"
+        or cls == "HumanMessage"
+        or (cls is None and _lc_type(msg) == "human")
+        or msg.get("kind") == "request"
+    )
+    if not is_user:
+        return None
+    content = msg.get("parts") if msg.get("kind") == "request" else body.get("content")
+    if isinstance(content, str):
+        return content
+    blocks = as_list(content)
+    if blocks is None:
+        return None
+    parts: list[str] = []
+    for p in blocks:
+        part = as_map(p)
+        if part is None:
+            continue
+        if part.get("type") in ("text", "input_text") and isinstance(part.get("text"), str):
+            parts.append(part["text"])
+        elif part.get("part_kind") == "user-prompt" and isinstance(part.get("content"), str):
+            parts.append(part["content"])
+    return "\n".join(parts) if parts else None
+
+
+def answered_call_ids(messages: Sequence[object]) -> set[str]:
+    """Ids of tool calls that have a result in the transcript, in any common shape."""
+    ids: set[str] = set()
+
+    def add(v: object) -> None:
+        if isinstance(v, str):
+            ids.add(v)
+
+    for raw in messages:
+        m = _normalize(raw)
+        if m is None:
+            continue
+        cls = _lc_class(m)
+        kwargs = as_map(m.get("kwargs"))
+        body = kwargs if cls is not None and kwargs is not None else m
+        if m.get("type") == "function_call_output":  # OpenAI Responses
+            add(m.get("call_id"))
+        if m.get("role") == "tool" or cls == "ToolMessage" or _lc_type(m) == "tool":  # Chat, LangChain
+            add(body.get("tool_call_id"))
+        content = as_list(_first(body.get("content"), m.get("parts")))
+        for b in content or []:
+            block = as_map(b)
+            if block is None:
+                continue
+            if block.get("type") == "tool_result":
+                add(block.get("tool_use_id"))  # Anthropic
+            elif block.get("type") == "tool-result":
+                add(block.get("toolCallId"))  # AI SDK
+            elif block.get("part_kind") in ("tool-return", "retry-prompt"):
+                add(block.get("tool_call_id"))  # Pydantic AI
+    return ids
+
+
+@dataclass(frozen=True, slots=True)
+class InputEvent:
+    """A past user message, for input triggers."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class CallEvent:
+    """A model tool call, marked answered when its result is in the transcript."""
+
+    call: FoundCall
+    answered: bool
+
+
+TranscriptEvent = InputEvent | CallEvent
+
+
+def transcript_events(messages: Sequence[object]) -> list[TranscriptEvent]:
+    """A conversation as the events a session replays: user inputs (for triggers) and the model's tool calls, each
+    marked answered when its result is in the transcript. Tool calls in messages the model did not write are
+    ignored."""
+    answered = answered_call_ids(messages)
+    out: list[TranscriptEvent] = []
+    for m in messages:
+        text = user_text(m)
+        if text is not None:
+            out.append(InputEvent(text))
+        if not is_model_message(m):
+            continue
+        for call in _calls_in(m):
+            out.append(CallEvent(call, call.id is not None and call.id in answered))
+    return out

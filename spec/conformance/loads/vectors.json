@@ -694,6 +694,9 @@
       }
      },
      {
+      "op": "next_step"
+     },
+     {
       "op": "call",
       "tool": "issue_refund",
       "args": {
@@ -773,6 +776,12 @@
         "hash": "sha256:941ef907971e268dc0801189220b907b08b182b8f3ac7c3ba8928242d1eccaff"
        }
       ]
+     },
+     {
+      "output": {
+       "result": true
+      },
+      "events": []
      },
      {
       "output": {
@@ -3355,9 +3364,13 @@
         }
        },
        {
-        "ok": true,
-        "refused": false,
-        "content": "lookup_order ok"
+        "ok": false,
+        "refused": true,
+        "content": "lookup_order is not available yet: the orders skill was loaded in this same step. Read its instructions, then call lookup_order in your next step.",
+        "error": {
+         "type": "context.tool_not_loaded",
+         "message": "lookup_order is not available yet: the orders skill was loaded in this same step. Read its instructions, then call lookup_order in your next step."
+        }
        },
        {
         "ok": true,
@@ -3423,9 +3436,6 @@
           "tier": "transcript",
           "turn": 0
          }
-        ],
-        "called": [
-         "lookup_order"
         ]
        },
        "loaded": [

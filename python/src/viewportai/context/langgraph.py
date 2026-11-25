@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Annotated, Any, TypedDict, TypeVar, cast
 
 try:
     from langchain.agents.middleware import AgentMiddleware
+    from langchain.agents.middleware.types import PrivateStateAttr
     from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
     from langchain_core.tools import BaseTool, StructuredTool
     from langgraph.types import Command
@@ -42,8 +43,10 @@ __all__ = [
     "with_skills",
 ]
 
-SKILLS_KEY = "skills"
-"""The state key the middleware adds."""
+SKILLS_KEY = "_skills"
+"""The state key the middleware adds. Private (leading underscore, ``PrivateStateAttr``): LangChain keeps it out of the
+agent's input and output schemas, so a client of a deployed graph can never write it (a forged ``skills`` input would
+otherwise bind tools of skills the model may not load). It is still checkpointed with the thread."""
 
 from ._shapes import as_list, as_map
 from .langgraph_testing import ScriptedChatModel, scripted_model
@@ -90,7 +93,7 @@ def skills_reducer(current: Mapping[str, Any] | None, update: Mapping[str, Any] 
 class SkillsState(TypedDict, total=False):
     """The state fields the middleware adds."""
 
-    skills: Annotated[dict[str, Any], skills_reducer]
+    _skills: Annotated[dict[str, Any], PrivateStateAttr, skills_reducer]
 
 
 def skills_delta(before: Mapping[str, Any], session: Session) -> dict[str, Any] | None:
@@ -128,8 +131,10 @@ def _plain(m: object) -> object:
 def skills_session(registry: SkillRegistry, state: Mapping[str, Any]) -> Session:
     """The conversation's session, from graph state: the persisted ``skills`` key, then the messages replayed on top
     (model loads are in the transcript). Use it in custom graph nodes."""
-    saved = as_map(state.get(SKILLS_KEY))
-    messages = [_plain(m) for m in state.get("messages", [])]
+    # The middleware's private key, or a custom graph's own `skills` field. Keep that field out of your graph's input
+    # schema: whatever can write it decides which skills are loaded.
+    saved = as_map(state.get(SKILLS_KEY) if state.get(SKILLS_KEY) is not None else state.get("skills"))
+    messages = list(state.get("messages", []))
     return registry.session(
         state=cast("SessionState", saved) if saved is not None and saved.get("v") == 1 else None,
         messages=messages,

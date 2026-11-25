@@ -23,8 +23,8 @@
       },
       "all-tools-catalog": {
         "tokens_per_task": {
-          "median": 305443,
-          "p90": 412528
+          "median": 305579,
+          "p90": 412766
         },
         "reduction_vs_upfront": {
           "median": 1.28,
@@ -37,12 +37,12 @@
       },
       "bound": {
         "tokens_per_task": {
-          "median": 27263,
-          "p90": 79947
+          "median": 27329,
+          "p90": 80653
         },
         "reduction_vs_upfront": {
-          "median": 13.89,
-          "p90": 16.02
+          "median": 13.81,
+          "p90": 15.93
         },
         "cache_invalidations": {
           "median": 1,
@@ -51,12 +51,12 @@
       },
       "deferred": {
         "tokens_per_task": {
-          "median": 27263,
-          "p90": 79947
+          "median": 27329,
+          "p90": 80653
         },
         "reduction_vs_upfront": {
-          "median": 13.89,
-          "p90": 16.02
+          "median": 13.81,
+          "p90": 15.93
         },
         "cache_invalidations": {
           "median": 0,
@@ -65,8 +65,8 @@
       },
       "allowed": {
         "tokens_per_task": {
-          "median": 305443,
-          "p90": 412528
+          "median": 305579,
+          "p90": 412766
         },
         "reduction_vs_upfront": {
           "median": 1.28,
@@ -82,27 +82,27 @@
       {
         "skills": 5,
         "tasks": 12,
-        "reduction_bound_median": 4.43
+        "reduction_bound_median": 4.41
       },
       {
         "skills": 10,
         "tasks": 21,
-        "reduction_bound_median": 5.93
+        "reduction_bound_median": 5.88
       },
       {
         "skills": 20,
         "tasks": 32,
-        "reduction_bound_median": 11.25
+        "reduction_bound_median": 11.17
       },
       {
         "skills": 30,
         "tasks": 40,
-        "reduction_bound_median": 13.72
+        "reduction_bound_median": 13.63
       },
       {
         "skills": 36,
         "tasks": 50,
-        "reduction_bound_median": 13.89
+        "reduction_bound_median": 13.81
       }
     ],
     "tasks": [
@@ -111,17 +111,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 358106,
-          "bound": 30363,
-          "deferred": 30363,
-          "allowed": 358106
+          "all-tools-catalog": 358439,
+          "bound": 30696,
+          "deferred": 30696,
+          "allowed": 358439
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51468,
-          "bound": 4728,
-          "deferred": 4728,
-          "allowed": 51468
+          "all-tools-catalog": 51583,
+          "bound": 4843,
+          "deferred": 4843,
+          "allowed": 51583
         },
         "invalidations": {
           "all-upfront": 0,
@@ -136,17 +136,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 255254,
-          "bound": 20991,
-          "deferred": 20991,
-          "allowed": 255254
+          "all-tools-catalog": 255380,
+          "bound": 21117,
+          "deferred": 21117,
+          "allowed": 255380
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51337,
-          "bound": 4597,
-          "deferred": 4597,
-          "allowed": 51337
+          "all-tools-catalog": 51401,
+          "bound": 4661,
+          "deferred": 4661,
+          "allowed": 51401
         },
         "invalidations": {
           "all-upfront": 0,
@@ -161,17 +161,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 255263,
-          "bound": 21000,
-          "deferred": 21000,
-          "allowed": 255263
+          "all-tools-catalog": 255396,
+          "bound": 21133,
+          "deferred": 21133,
+          "allowed": 255396
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51337,
-          "bound": 4597,
-          "deferred": 4597,
-          "allowed": 51337
+          "all-tools-catalog": 51405,
+          "bound": 4665,
+          "deferred": 4665,
+          "allowed": 51405
         },
         "invalidations": {
           "all-upfront": 0,
@@ -186,17 +186,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203740,
-          "bound": 17045,
-          "deferred": 17045,
-          "allowed": 203740
+          "all-tools-catalog": 203805,
+          "bound": 17110,
+          "deferred": 17110,
+          "allowed": 203805
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51208,
-          "bound": 4744,
-          "deferred": 4744,
-          "allowed": 51208
+          "all-tools-catalog": 51253,
+          "bound": 4789,
+          "deferred": 4789,
+          "allowed": 51253
         },
         "invalidations": {
           "all-upfront": 0,
@@ -211,17 +211,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 195978,
-          "all-tools-catalog": 152529,
-          "bound": 12298,
-          "deferred": 12298,
-          "allowed": 152529
+          "all-tools-catalog": 152554,
+          "bound": 12323,
+          "deferred": 12323,
+          "allowed": 152554
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51140,
-          "bound": 4676,
-          "deferred": 4676,
-          "allowed": 51140
+          "all-tools-catalog": 51165,
+          "bound": 4701,
+          "deferred": 4701,
+          "allowed": 51165
         },
         "invalidations": {
           "all-upfront": 0,
@@ -236,17 +236,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 309740,
-          "bound": 84427,
-          "deferred": 84427,
-          "allowed": 309740
+          "all-tools-catalog": 309890,
+          "bound": 84577,
+          "deferred": 84577,
+          "allowed": 309890
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52023,
-          "bound": 16421,
-          "deferred": 16421,
-          "allowed": 52023
+          "all-tools-catalog": 52101,
+          "bound": 16499,
+          "deferred": 16499,
+          "allowed": 52101
         },
         "invalidations": {
           "all-upfront": 0,
@@ -261,17 +261,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 309217,
-          "bound": 32504,
-          "deferred": 32504,
-          "allowed": 309217
+          "all-tools-catalog": 309466,
+          "bound": 32753,
+          "deferred": 32753,
+          "allowed": 309466
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51915,
-          "bound": 6033,
-          "deferred": 6033,
-          "allowed": 51915
+          "all-tools-catalog": 52020,
+          "bound": 6138,
+          "deferred": 6138,
+          "allowed": 52020
         },
         "invalidations": {
           "all-upfront": 0,
@@ -286,17 +286,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 309225,
-          "bound": 32512,
-          "deferred": 32512,
-          "allowed": 309225
+          "all-tools-catalog": 309462,
+          "bound": 32749,
+          "deferred": 32749,
+          "allowed": 309462
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51915,
-          "bound": 6033,
-          "deferred": 6033,
-          "allowed": 51915
+          "all-tools-catalog": 52010,
+          "bound": 6128,
+          "deferred": 6128,
+          "allowed": 52010
         },
         "invalidations": {
           "all-upfront": 0,
@@ -311,17 +311,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 309149,
-          "bound": 34661,
-          "deferred": 34661,
-          "allowed": 309149
+          "all-tools-catalog": 309369,
+          "bound": 34881,
+          "deferred": 34881,
+          "allowed": 309369
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51900,
-          "bound": 6463,
-          "deferred": 6463,
-          "allowed": 51900
+          "all-tools-catalog": 51988,
+          "bound": 6551,
+          "deferred": 6551,
+          "allowed": 51988
         },
         "invalidations": {
           "all-upfront": 0,
@@ -336,17 +336,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 357480,
-          "bound": 31351,
-          "deferred": 31351,
-          "allowed": 357480
+          "all-tools-catalog": 357884,
+          "bound": 31755,
+          "deferred": 31755,
+          "allowed": 357884
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51362,
-          "bound": 4891,
-          "deferred": 4891,
-          "allowed": 51362
+          "all-tools-catalog": 51505,
+          "bound": 5034,
+          "deferred": 5034,
+          "allowed": 51505
         },
         "invalidations": {
           "all-upfront": 0,
@@ -361,17 +361,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254833,
-          "bound": 21646,
-          "deferred": 21646,
-          "allowed": 254833
+          "all-tools-catalog": 255035,
+          "bound": 21848,
+          "deferred": 21848,
+          "allowed": 255035
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51229,
-          "bound": 4758,
-          "deferred": 4758,
-          "allowed": 51229
+          "all-tools-catalog": 51330,
+          "bound": 4859,
+          "deferred": 4859,
+          "allowed": 51330
         },
         "invalidations": {
           "all-upfront": 0,
@@ -386,17 +386,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203383,
-          "bound": 15635,
-          "deferred": 15635,
-          "allowed": 203383
+          "all-tools-catalog": 203448,
+          "bound": 15700,
+          "deferred": 15700,
+          "allowed": 203448
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51086,
-          "bound": 4271,
-          "deferred": 4271,
-          "allowed": 51086
+          "all-tools-catalog": 51133,
+          "bound": 4318,
+          "deferred": 4318,
+          "allowed": 51133
         },
         "invalidations": {
           "all-upfront": 0,
@@ -411,17 +411,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 360562,
-          "bound": 36839,
-          "deferred": 36839,
-          "allowed": 360562
+          "all-tools-catalog": 361084,
+          "bound": 37361,
+          "deferred": 37361,
+          "allowed": 361084
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51885,
-          "bound": 5815,
-          "deferred": 5815,
-          "allowed": 51885
+          "all-tools-catalog": 52066,
+          "bound": 5996,
+          "deferred": 5996,
+          "allowed": 52066
         },
         "invalidations": {
           "all-upfront": 0,
@@ -436,17 +436,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203247,
-          "bound": 17059,
-          "deferred": 17059,
-          "allowed": 203247
+          "all-tools-catalog": 203349,
+          "bound": 17161,
+          "deferred": 17161,
+          "allowed": 203349
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51050,
-          "bound": 4755,
-          "deferred": 4755,
-          "allowed": 51050
+          "all-tools-catalog": 51118,
+          "bound": 4823,
+          "deferred": 4823,
+          "allowed": 51118
         },
         "invalidations": {
           "all-upfront": 0,
@@ -461,17 +461,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 356901,
-          "bound": 31828,
-          "deferred": 31828,
-          "allowed": 356901
+          "all-tools-catalog": 357417,
+          "bound": 32344,
+          "deferred": 32344,
+          "allowed": 357417
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51273,
-          "bound": 4978,
-          "deferred": 4978,
-          "allowed": 51273
+          "all-tools-catalog": 51445,
+          "bound": 5150,
+          "deferred": 5150,
+          "allowed": 51445
         },
         "invalidations": {
           "all-upfront": 0,
@@ -486,17 +486,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 306100,
-          "bound": 27817,
-          "deferred": 27817,
-          "allowed": 306100
+          "all-tools-catalog": 306455,
+          "bound": 28172,
+          "deferred": 28172,
+          "allowed": 306455
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51293,
-          "bound": 5097,
-          "deferred": 5097,
-          "allowed": 51293
+          "all-tools-catalog": 51446,
+          "bound": 5250,
+          "deferred": 5250,
+          "allowed": 51446
         },
         "invalidations": {
           "all-upfront": 0,
@@ -511,17 +511,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254288,
-          "bound": 20737,
-          "deferred": 20737,
-          "allowed": 254288
+          "all-tools-catalog": 254434,
+          "bound": 20883,
+          "deferred": 20883,
+          "allowed": 254434
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51094,
-          "bound": 4532,
-          "deferred": 4532,
-          "allowed": 51094
+          "all-tools-catalog": 51174,
+          "bound": 4612,
+          "deferred": 4612,
+          "allowed": 51174
         },
         "invalidations": {
           "all-upfront": 0,
@@ -536,17 +536,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203145,
-          "bound": 16333,
-          "deferred": 16333,
-          "allowed": 203145
+          "all-tools-catalog": 203224,
+          "bound": 16412,
+          "deferred": 16412,
+          "allowed": 203224
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51009,
-          "bound": 4506,
-          "deferred": 4506,
-          "allowed": 51009
+          "all-tools-catalog": 51069,
+          "bound": 4566,
+          "deferred": 4566,
+          "allowed": 51069
         },
         "invalidations": {
           "all-upfront": 0,
@@ -561,17 +561,17 @@
         "calls": 10,
         "total": {
           "all-upfront": 653260,
-          "all-tools-catalog": 528273,
-          "bound": 79947,
-          "deferred": 79947,
-          "allowed": 528273
+          "all-tools-catalog": 528979,
+          "bound": 80653,
+          "deferred": 80653,
+          "allowed": 528979
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 53656,
-          "bound": 9411,
-          "deferred": 9411,
-          "allowed": 53656
+          "all-tools-catalog": 53837,
+          "bound": 9592,
+          "deferred": 9592,
+          "allowed": 53837
         },
         "invalidations": {
           "all-upfront": 0,
@@ -586,17 +586,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254822,
-          "bound": 27263,
-          "deferred": 27263,
-          "allowed": 254822
+          "all-tools-catalog": 254888,
+          "bound": 27329,
+          "deferred": 27329,
+          "allowed": 254888
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51229,
-          "bound": 6165,
-          "deferred": 6165,
-          "allowed": 51229
+          "all-tools-catalog": 51272,
+          "bound": 6208,
+          "deferred": 6208,
+          "allowed": 51272
         },
         "invalidations": {
           "all-upfront": 0,
@@ -611,17 +611,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 195978,
-          "all-tools-catalog": 152417,
-          "bound": 14986,
-          "deferred": 14986,
-          "allowed": 152417
+          "all-tools-catalog": 152440,
+          "bound": 15009,
+          "deferred": 15009,
+          "allowed": 152440
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51089,
-          "bound": 6025,
-          "deferred": 6025,
-          "allowed": 51089
+          "all-tools-catalog": 51112,
+          "bound": 6048,
+          "deferred": 6048,
+          "allowed": 51112
         },
         "invalidations": {
           "all-upfront": 0,
@@ -636,17 +636,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254621,
-          "bound": 23522,
-          "deferred": 23522,
-          "allowed": 254621
+          "all-tools-catalog": 254751,
+          "bound": 23652,
+          "deferred": 23652,
+          "allowed": 254751
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51178,
-          "bound": 5229,
-          "deferred": 5229,
-          "allowed": 51178
+          "all-tools-catalog": 51245,
+          "bound": 5296,
+          "deferred": 5296,
+          "allowed": 51245
         },
         "invalidations": {
           "all-upfront": 0,
@@ -661,17 +661,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203474,
-          "bound": 18324,
-          "deferred": 18324,
-          "allowed": 203474
+          "all-tools-catalog": 203537,
+          "bound": 18387,
+          "deferred": 18387,
+          "allowed": 203537
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51119,
-          "bound": 5170,
-          "deferred": 5170,
-          "allowed": 51119
+          "all-tools-catalog": 51162,
+          "bound": 5213,
+          "deferred": 5213,
+          "allowed": 51162
         },
         "invalidations": {
           "all-upfront": 0,
@@ -686,17 +686,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 360755,
-          "bound": 46782,
-          "deferred": 46782,
-          "allowed": 360755
+          "all-tools-catalog": 361057,
+          "bound": 47084,
+          "deferred": 47084,
+          "allowed": 361057
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51907,
-          "bound": 7462,
-          "deferred": 7462,
-          "allowed": 51907
+          "all-tools-catalog": 52014,
+          "bound": 7569,
+          "deferred": 7569,
+          "allowed": 52014
         },
         "invalidations": {
           "all-upfront": 0,
@@ -711,17 +711,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 202828,
-          "bound": 15617,
-          "deferred": 15617,
-          "allowed": 202828
+          "all-tools-catalog": 202888,
+          "bound": 15677,
+          "deferred": 15677,
+          "allowed": 202888
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 50908,
-          "bound": 4272,
-          "deferred": 4272,
-          "allowed": 50908
+          "all-tools-catalog": 50948,
+          "bound": 4312,
+          "deferred": 4312,
+          "allowed": 50948
         },
         "invalidations": {
           "all-upfront": 0,
@@ -736,17 +736,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 308513,
-          "bound": 40062,
-          "deferred": 40062,
-          "allowed": 308513
+          "all-tools-catalog": 308634,
+          "bound": 40183,
+          "deferred": 40183,
+          "allowed": 308634
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51888,
-          "bound": 7867,
-          "deferred": 7867,
-          "allowed": 51888
+          "all-tools-catalog": 51950,
+          "bound": 7929,
+          "deferred": 7929,
+          "allowed": 51950
         },
         "invalidations": {
           "all-upfront": 0,
@@ -761,17 +761,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 256027,
-          "bound": 24916,
-          "deferred": 24916,
-          "allowed": 256027
+          "all-tools-catalog": 256136,
+          "bound": 25025,
+          "deferred": 25025,
+          "allowed": 256136
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51531,
-          "bound": 5579,
-          "deferred": 5579,
-          "allowed": 51531
+          "all-tools-catalog": 51587,
+          "bound": 5635,
+          "deferred": 5635,
+          "allowed": 51587
         },
         "invalidations": {
           "all-upfront": 0,
@@ -786,17 +786,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 204479,
-          "bound": 19320,
-          "deferred": 19320,
-          "allowed": 204479
+          "all-tools-catalog": 204533,
+          "bound": 19374,
+          "deferred": 19374,
+          "allowed": 204533
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51458,
-          "bound": 5506,
-          "deferred": 5506,
-          "allowed": 51458
+          "all-tools-catalog": 51494,
+          "bound": 5542,
+          "deferred": 5542,
+          "allowed": 51494
         },
         "invalidations": {
           "all-upfront": 0,
@@ -811,17 +811,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 258081,
-          "bound": 30706,
-          "deferred": 30706,
-          "allowed": 258081
+          "all-tools-catalog": 258191,
+          "bound": 30816,
+          "deferred": 30816,
+          "allowed": 258191
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52044,
-          "bound": 7026,
-          "deferred": 7026,
-          "allowed": 52044
+          "all-tools-catalog": 52099,
+          "bound": 7081,
+          "deferred": 7081,
+          "allowed": 52099
         },
         "invalidations": {
           "all-upfront": 0,
@@ -836,17 +836,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 310275,
-          "bound": 37882,
-          "deferred": 37882,
-          "allowed": 310275
+          "all-tools-catalog": 310389,
+          "bound": 37996,
+          "deferred": 37996,
+          "allowed": 310389
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52127,
-          "bound": 7109,
-          "deferred": 7109,
-          "allowed": 52127
+          "all-tools-catalog": 52185,
+          "bound": 7167,
+          "deferred": 7167,
+          "allowed": 52185
         },
         "invalidations": {
           "all-upfront": 0,
@@ -861,17 +861,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 305769,
-          "bound": 24996,
-          "deferred": 24996,
-          "allowed": 305769
+          "all-tools-catalog": 306164,
+          "bound": 25391,
+          "deferred": 25391,
+          "allowed": 306164
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51224,
-          "bound": 4530,
-          "deferred": 4530,
-          "allowed": 51224
+          "all-tools-catalog": 51382,
+          "bound": 4688,
+          "deferred": 4688,
+          "allowed": 51382
         },
         "invalidations": {
           "all-upfront": 0,
@@ -886,17 +886,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203121,
-          "bound": 15682,
-          "deferred": 15682,
-          "allowed": 203121
+          "all-tools-catalog": 203177,
+          "bound": 15738,
+          "deferred": 15738,
+          "allowed": 203177
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51003,
-          "bound": 4291,
-          "deferred": 4291,
-          "allowed": 51003
+          "all-tools-catalog": 51039,
+          "bound": 4327,
+          "deferred": 4327,
+          "allowed": 51039
         },
         "invalidations": {
           "all-upfront": 0,
@@ -911,17 +911,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 203075,
-          "bound": 18180,
-          "deferred": 18180,
-          "allowed": 203075
+          "all-tools-catalog": 203152,
+          "bound": 18257,
+          "deferred": 18257,
+          "allowed": 203152
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 50988,
-          "bound": 5124,
-          "deferred": 5124,
-          "allowed": 50988
+          "all-tools-catalog": 51039,
+          "bound": 5175,
+          "deferred": 5175,
+          "allowed": 51039
         },
         "invalidations": {
           "all-upfront": 0,
@@ -936,17 +936,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 522608,
-          "all-tools-catalog": 412528,
-          "bound": 83655,
-          "deferred": 83655,
-          "allowed": 412528
+          "all-tools-catalog": 412766,
+          "bound": 83893,
+          "deferred": 83893,
+          "allowed": 412766
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52057,
-          "bound": 12914,
-          "deferred": 12914,
-          "allowed": 52057
+          "all-tools-catalog": 52135,
+          "bound": 12992,
+          "deferred": 12992,
+          "allowed": 52135
         },
         "invalidations": {
           "all-upfront": 0,
@@ -961,17 +961,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254543,
-          "bound": 20388,
-          "deferred": 20388,
-          "allowed": 254543
+          "all-tools-catalog": 254658,
+          "bound": 20503,
+          "deferred": 20503,
+          "allowed": 254658
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51160,
-          "bound": 4447,
-          "deferred": 4447,
-          "allowed": 51160
+          "all-tools-catalog": 51220,
+          "bound": 4507,
+          "deferred": 4507,
+          "allowed": 51220
         },
         "invalidations": {
           "all-upfront": 0,
@@ -986,17 +986,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 195978,
-          "all-tools-catalog": 153435,
-          "bound": 14012,
-          "deferred": 14012,
-          "allowed": 153435
+          "all-tools-catalog": 153462,
+          "bound": 14039,
+          "deferred": 14039,
+          "allowed": 153462
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51587,
-          "bound": 5527,
-          "deferred": 5527,
-          "allowed": 51587
+          "all-tools-catalog": 51614,
+          "bound": 5554,
+          "deferred": 5554,
+          "allowed": 51614
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1011,17 +1011,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254244,
-          "bound": 20233,
-          "deferred": 20233,
-          "allowed": 254244
+          "all-tools-catalog": 254297,
+          "bound": 20286,
+          "deferred": 20286,
+          "allowed": 254297
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51083,
-          "bound": 4406,
-          "deferred": 4406,
-          "allowed": 51083
+          "all-tools-catalog": 51118,
+          "bound": 4441,
+          "deferred": 4441,
+          "allowed": 51118
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1061,17 +1061,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 261304,
-          "all-tools-catalog": 205032,
-          "bound": 19549,
-          "deferred": 19549,
-          "allowed": 205032
+          "all-tools-catalog": 205104,
+          "bound": 19621,
+          "deferred": 19621,
+          "allowed": 205104
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51640,
-          "bound": 5580,
-          "deferred": 5580,
-          "allowed": 51640
+          "all-tools-catalog": 51686,
+          "bound": 5626,
+          "deferred": 5626,
+          "allowed": 51686
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1086,17 +1086,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 326630,
-          "all-tools-catalog": 254573,
-          "bound": 23094,
-          "deferred": 23094,
-          "allowed": 254573
+          "all-tools-catalog": 254626,
+          "bound": 23147,
+          "deferred": 23147,
+          "allowed": 254626
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51167,
-          "bound": 5123,
-          "deferred": 5123,
-          "allowed": 51167
+          "all-tools-catalog": 51185,
+          "bound": 5141,
+          "deferred": 5141,
+          "allowed": 51185
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1111,17 +1111,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 522608,
-          "all-tools-catalog": 415965,
-          "bound": 55720,
-          "deferred": 55720,
-          "allowed": 415965
+          "all-tools-catalog": 416355,
+          "bound": 56110,
+          "deferred": 56110,
+          "allowed": 416355
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52437,
-          "bound": 7731,
-          "deferred": 7731,
-          "allowed": 52437
+          "all-tools-catalog": 52534,
+          "bound": 7828,
+          "deferred": 7828,
+          "allowed": 52534
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1136,17 +1136,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 522608,
-          "all-tools-catalog": 419134,
-          "bound": 65972,
-          "deferred": 65972,
-          "allowed": 419134
+          "all-tools-catalog": 419411,
+          "bound": 66249,
+          "deferred": 66249,
+          "allowed": 419411
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 53043,
-          "bound": 9540,
-          "deferred": 9540,
-          "allowed": 53043
+          "all-tools-catalog": 53137,
+          "bound": 9634,
+          "deferred": 9634,
+          "allowed": 53137
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1161,17 +1161,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 457282,
-          "all-tools-catalog": 360230,
-          "bound": 45699,
-          "deferred": 45699,
-          "allowed": 360230
+          "all-tools-catalog": 360498,
+          "bound": 45967,
+          "deferred": 45967,
+          "allowed": 360498
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51824,
-          "bound": 7286,
-          "deferred": 7286,
-          "allowed": 51824
+          "all-tools-catalog": 51908,
+          "bound": 7370,
+          "deferred": 7370,
+          "allowed": 51908
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1186,17 +1186,17 @@
         "calls": 9,
         "total": {
           "all-upfront": 587934,
-          "all-tools-catalog": 472820,
-          "bound": 76290,
-          "deferred": 76290,
-          "allowed": 472820
+          "all-tools-catalog": 473142,
+          "bound": 76612,
+          "deferred": 76612,
+          "allowed": 473142
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 53126,
-          "bound": 9623,
-          "deferred": 9623,
-          "allowed": 53126
+          "all-tools-catalog": 53222,
+          "bound": 9719,
+          "deferred": 9719,
+          "allowed": 53222
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1211,17 +1211,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 305443,
-          "bound": 24505,
-          "deferred": 24505,
-          "allowed": 305443
+          "all-tools-catalog": 305579,
+          "bound": 24641,
+          "deferred": 24641,
+          "allowed": 305579
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51167,
-          "bound": 4440,
-          "deferred": 4440,
-          "allowed": 51167
+          "all-tools-catalog": 51223,
+          "bound": 4496,
+          "deferred": 4496,
+          "allowed": 51223
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1236,17 +1236,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 307625,
-          "bound": 28772,
-          "deferred": 28772,
-          "allowed": 307625
+          "all-tools-catalog": 307806,
+          "bound": 28953,
+          "deferred": 28953,
+          "allowed": 307806
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51600,
-          "bound": 5290,
-          "deferred": 5290,
-          "allowed": 51600
+          "all-tools-catalog": 51696,
+          "bound": 5386,
+          "deferred": 5386,
+          "allowed": 51696
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1261,17 +1261,17 @@
         "calls": 10,
         "total": {
           "all-upfront": 653260,
-          "all-tools-catalog": 524451,
-          "bound": 125292,
-          "deferred": 125292,
-          "allowed": 524451
+          "all-tools-catalog": 524746,
+          "bound": 125587,
+          "deferred": 125587,
+          "allowed": 524746
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 53150,
-          "bound": 15035,
-          "deferred": 15035,
-          "allowed": 53150
+          "all-tools-catalog": 53249,
+          "bound": 15134,
+          "deferred": 15134,
+          "allowed": 53249
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1286,17 +1286,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 522608,
-          "all-tools-catalog": 411481,
-          "bound": 95554,
-          "deferred": 95554,
-          "allowed": 411481
+          "all-tools-catalog": 411715,
+          "bound": 95788,
+          "deferred": 95788,
+          "allowed": 411715
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51872,
-          "bound": 14074,
-          "deferred": 14074,
-          "allowed": 51872
+          "all-tools-catalog": 51951,
+          "bound": 14153,
+          "deferred": 14153,
+          "allowed": 51951
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1311,17 +1311,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 391956,
-          "all-tools-catalog": 311903,
-          "bound": 88958,
-          "deferred": 88958,
-          "allowed": 311903
+          "all-tools-catalog": 311993,
+          "bound": 89048,
+          "deferred": 89048,
+          "allowed": 311993
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 52613,
-          "bound": 18732,
-          "deferred": 18732,
-          "allowed": 52613
+          "all-tools-catalog": 52672,
+          "bound": 18791,
+          "deferred": 18791,
+          "allowed": 52672
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1336,17 +1336,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 522608,
-          "all-tools-catalog": 411780,
-          "bound": 48636,
-          "deferred": 48636,
-          "allowed": 411780
+          "all-tools-catalog": 411968,
+          "bound": 48824,
+          "deferred": 48824,
+          "allowed": 411968
         },
         "peak": {
           "all-upfront": 65326,
-          "all-tools-catalog": 51924,
-          "bound": 6981,
-          "deferred": 6981,
-          "allowed": 51924
+          "all-tools-catalog": 51983,
+          "bound": 7040,
+          "deferred": 7040,
+          "allowed": 51983
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1381,11 +1381,11 @@
       },
       "all-tools-catalog": {
         "tokens_per_task": {
-          "median": 248838,
-          "p90": 336064
+          "median": 248942,
+          "p90": 336263
         },
         "reduction_vs_upfront": {
-          "median": 1.31,
+          "median": 1.3,
           "p90": 1.31
         },
         "cache_invalidations": {
@@ -1395,12 +1395,12 @@
       },
       "bound": {
         "tokens_per_task": {
-          "median": 22588,
-          "p90": 66231
+          "median": 22644,
+          "p90": 66803
         },
         "reduction_vs_upfront": {
-          "median": 13.79,
-          "p90": 16
+          "median": 13.71,
+          "p90": 15.95
         },
         "cache_invalidations": {
           "median": 1,
@@ -1409,12 +1409,12 @@
       },
       "deferred": {
         "tokens_per_task": {
-          "median": 22588,
-          "p90": 66231
+          "median": 22644,
+          "p90": 66803
         },
         "reduction_vs_upfront": {
-          "median": 13.79,
-          "p90": 16
+          "median": 13.71,
+          "p90": 15.95
         },
         "cache_invalidations": {
           "median": 0,
@@ -1423,11 +1423,11 @@
       },
       "allowed": {
         "tokens_per_task": {
-          "median": 248838,
-          "p90": 336064
+          "median": 248942,
+          "p90": 336263
         },
         "reduction_vs_upfront": {
-          "median": 1.31,
+          "median": 1.3,
           "p90": 1.31
         },
         "cache_invalidations": {
@@ -1440,27 +1440,27 @@
       {
         "skills": 5,
         "tasks": 12,
-        "reduction_bound_median": 4.49
+        "reduction_bound_median": 4.47
       },
       {
         "skills": 10,
         "tasks": 21,
-        "reduction_bound_median": 5.94
+        "reduction_bound_median": 5.89
       },
       {
         "skills": 20,
         "tasks": 32,
-        "reduction_bound_median": 11.21
+        "reduction_bound_median": 11.13
       },
       {
         "skills": 30,
         "tasks": 40,
-        "reduction_bound_median": 13.62
+        "reduction_bound_median": 13.54
       },
       {
         "skills": 36,
         "tasks": 50,
-        "reduction_bound_median": 13.79
+        "reduction_bound_median": 13.71
       }
     ],
     "tasks": [
@@ -1469,17 +1469,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 291805,
-          "bound": 25457,
-          "deferred": 25457,
-          "allowed": 291805
+          "all-tools-catalog": 292081,
+          "bound": 25733,
+          "deferred": 25733,
+          "allowed": 292081
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41940,
-          "bound": 3955,
-          "deferred": 3955,
-          "allowed": 41940
+          "all-tools-catalog": 42035,
+          "bound": 4050,
+          "deferred": 4050,
+          "allowed": 42035
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1494,17 +1494,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207970,
-          "bound": 17592,
-          "deferred": 17592,
-          "allowed": 207970
+          "all-tools-catalog": 208074,
+          "bound": 17696,
+          "deferred": 17696,
+          "allowed": 208074
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41832,
-          "bound": 3847,
-          "deferred": 3847,
-          "allowed": 41832
+          "all-tools-catalog": 41885,
+          "bound": 3900,
+          "deferred": 3900,
+          "allowed": 41885
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1519,17 +1519,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207979,
-          "bound": 17601,
-          "deferred": 17601,
-          "allowed": 207979
+          "all-tools-catalog": 208087,
+          "bound": 17709,
+          "deferred": 17709,
+          "allowed": 208087
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41832,
-          "bound": 3847,
-          "deferred": 3847,
-          "allowed": 41832
+          "all-tools-catalog": 41887,
+          "bound": 3902,
+          "deferred": 3902,
+          "allowed": 41887
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1544,17 +1544,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 166005,
-          "bound": 14332,
-          "deferred": 14332,
-          "allowed": 166005
+          "all-tools-catalog": 166058,
+          "bound": 14385,
+          "deferred": 14385,
+          "allowed": 166058
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41730,
-          "bound": 3985,
-          "deferred": 3985,
-          "allowed": 41730
+          "all-tools-catalog": 41767,
+          "bound": 4022,
+          "deferred": 4022,
+          "allowed": 41767
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1569,17 +1569,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 163008,
-          "all-tools-catalog": 124267,
-          "bound": 10339,
-          "deferred": 10339,
-          "allowed": 124267
+          "all-tools-catalog": 124288,
+          "bound": 10360,
+          "deferred": 10360,
+          "allowed": 124288
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41674,
-          "bound": 3929,
-          "deferred": 3929,
-          "allowed": 41674
+          "all-tools-catalog": 41695,
+          "bound": 3950,
+          "deferred": 3950,
+          "allowed": 41695
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1594,17 +1594,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 252353,
-          "bound": 69635,
-          "deferred": 69635,
-          "allowed": 252353
+          "all-tools-catalog": 252471,
+          "bound": 69753,
+          "deferred": 69753,
+          "allowed": 252471
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42384,
-          "bound": 13528,
-          "deferred": 13528,
-          "allowed": 42384
+          "all-tools-catalog": 42446,
+          "bound": 13590,
+          "deferred": 13590,
+          "allowed": 42446
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1619,17 +1619,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 252035,
-          "bound": 27117,
-          "deferred": 27117,
-          "allowed": 252035
+          "all-tools-catalog": 252233,
+          "bound": 27315,
+          "deferred": 27315,
+          "allowed": 252233
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42319,
-          "bound": 5023,
-          "deferred": 5023,
-          "allowed": 42319
+          "all-tools-catalog": 42402,
+          "bound": 5106,
+          "deferred": 5106,
+          "allowed": 42402
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1644,17 +1644,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 252039,
-          "bound": 27121,
-          "deferred": 27121,
-          "allowed": 252039
+          "all-tools-catalog": 252229,
+          "bound": 27311,
+          "deferred": 27311,
+          "allowed": 252229
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42319,
-          "bound": 5023,
-          "deferred": 5023,
-          "allowed": 42319
+          "all-tools-catalog": 42395,
+          "bound": 5099,
+          "deferred": 5099,
+          "allowed": 42395
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1669,17 +1669,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 252012,
-          "bound": 29069,
-          "deferred": 29069,
-          "allowed": 252012
+          "all-tools-catalog": 252191,
+          "bound": 29248,
+          "deferred": 29248,
+          "allowed": 252191
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42311,
-          "bound": 5410,
-          "deferred": 5410,
-          "allowed": 42311
+          "all-tools-catalog": 42384,
+          "bound": 5483,
+          "deferred": 5483,
+          "allowed": 42384
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1694,17 +1694,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 291329,
-          "bound": 26367,
-          "deferred": 26367,
-          "allowed": 291329
+          "all-tools-catalog": 291676,
+          "bound": 26714,
+          "deferred": 26714,
+          "allowed": 291676
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41859,
-          "bound": 4105,
-          "deferred": 4105,
-          "allowed": 41859
+          "all-tools-catalog": 41980,
+          "bound": 4226,
+          "deferred": 4226,
+          "allowed": 41980
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1719,17 +1719,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207662,
-          "bound": 18208,
-          "deferred": 18208,
-          "allowed": 207662
+          "all-tools-catalog": 207830,
+          "bound": 18376,
+          "deferred": 18376,
+          "allowed": 207830
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41751,
-          "bound": 3997,
-          "deferred": 3997,
-          "allowed": 41751
+          "all-tools-catalog": 41835,
+          "bound": 4081,
+          "deferred": 4081,
+          "allowed": 41835
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1744,17 +1744,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165707,
-          "bound": 13161,
-          "deferred": 13161,
-          "allowed": 165707
+          "all-tools-catalog": 165764,
+          "bound": 13218,
+          "deferred": 13218,
+          "allowed": 165764
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41629,
-          "bound": 3593,
-          "deferred": 3593,
-          "allowed": 41629
+          "all-tools-catalog": 41670,
+          "bound": 3634,
+          "deferred": 3634,
+          "allowed": 41670
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1769,17 +1769,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 293676,
-          "bound": 30382,
-          "deferred": 30382,
-          "allowed": 293676
+          "all-tools-catalog": 294097,
+          "bound": 30803,
+          "deferred": 30803,
+          "allowed": 294097
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42254,
-          "bound": 4778,
-          "deferred": 4778,
-          "allowed": 42254
+          "all-tools-catalog": 42401,
+          "bound": 4925,
+          "deferred": 4925,
+          "allowed": 42401
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1794,17 +1794,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165570,
-          "bound": 14164,
-          "deferred": 14164,
-          "allowed": 165570
+          "all-tools-catalog": 165652,
+          "bound": 14246,
+          "deferred": 14246,
+          "allowed": 165652
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41589,
-          "bound": 3933,
-          "deferred": 3933,
-          "allowed": 41589
+          "all-tools-catalog": 41644,
+          "bound": 3988,
+          "deferred": 3988,
+          "allowed": 41644
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1819,17 +1819,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 290744,
-          "bound": 26370,
-          "deferred": 26370,
-          "allowed": 290744
+          "all-tools-catalog": 291158,
+          "bound": 26784,
+          "deferred": 26784,
+          "allowed": 291158
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41764,
-          "bound": 4108,
-          "deferred": 4108,
-          "allowed": 41764
+          "all-tools-catalog": 41902,
+          "bound": 4246,
+          "deferred": 4246,
+          "allowed": 41902
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1844,17 +1844,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 249396,
-          "bound": 23118,
-          "deferred": 23118,
-          "allowed": 249396
+          "all-tools-catalog": 249695,
+          "bound": 23417,
+          "deferred": 23417,
+          "allowed": 249695
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41791,
-          "bound": 4223,
-          "deferred": 4223,
-          "allowed": 41791
+          "all-tools-catalog": 41920,
+          "bound": 4352,
+          "deferred": 4352,
+          "allowed": 41920
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1869,17 +1869,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207104,
-          "bound": 17338,
-          "deferred": 17338,
-          "allowed": 207104
+          "all-tools-catalog": 207227,
+          "bound": 17461,
+          "deferred": 17461,
+          "allowed": 207227
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41612,
-          "bound": 3780,
-          "deferred": 3780,
-          "allowed": 41612
+          "all-tools-catalog": 41679,
+          "bound": 3847,
+          "deferred": 3847,
+          "allowed": 41679
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1894,17 +1894,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165382,
-          "bound": 13502,
-          "deferred": 13502,
-          "allowed": 165382
+          "all-tools-catalog": 165447,
+          "bound": 13567,
+          "deferred": 13567,
+          "allowed": 165447
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41522,
-          "bound": 3708,
-          "deferred": 3708,
-          "allowed": 41522
+          "all-tools-catalog": 41572,
+          "bound": 3758,
+          "deferred": 3758,
+          "allowed": 41572
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1919,17 +1919,17 @@
         "calls": 10,
         "total": {
           "all-upfront": 543360,
-          "all-tools-catalog": 431000,
-          "bound": 66231,
-          "deferred": 66231,
-          "allowed": 431000
+          "all-tools-catalog": 431572,
+          "bound": 66803,
+          "deferred": 66803,
+          "allowed": 431572
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 43793,
-          "bound": 7784,
-          "deferred": 7784,
-          "allowed": 43793
+          "all-tools-catalog": 43940,
+          "bound": 7931,
+          "deferred": 7931,
+          "allowed": 43940
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1944,17 +1944,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207578,
-          "bound": 22588,
-          "deferred": 22588,
-          "allowed": 207578
+          "all-tools-catalog": 207634,
+          "bound": 22644,
+          "deferred": 22644,
+          "allowed": 207634
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41732,
-          "bound": 5094,
-          "deferred": 5094,
-          "allowed": 41732
+          "all-tools-catalog": 41768,
+          "bound": 5130,
+          "deferred": 5130,
+          "allowed": 41768
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1969,17 +1969,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 163008,
-          "all-tools-catalog": 124149,
-          "bound": 12435,
-          "deferred": 12435,
-          "allowed": 124149
+          "all-tools-catalog": 124166,
+          "bound": 12452,
+          "deferred": 12452,
+          "allowed": 124166
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41619,
-          "bound": 4981,
-          "deferred": 4981,
-          "allowed": 41619
+          "all-tools-catalog": 41636,
+          "bound": 4998,
+          "deferred": 4998,
+          "allowed": 41636
         },
         "invalidations": {
           "all-upfront": 0,
@@ -1994,17 +1994,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207447,
-          "bound": 19701,
-          "deferred": 19701,
-          "allowed": 207447
+          "all-tools-catalog": 207555,
+          "bound": 19809,
+          "deferred": 19809,
+          "allowed": 207555
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41699,
-          "bound": 4372,
-          "deferred": 4372,
-          "allowed": 41699
+          "all-tools-catalog": 41755,
+          "bound": 4428,
+          "deferred": 4428,
+          "allowed": 41755
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2019,17 +2019,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165776,
-          "bound": 15357,
-          "deferred": 15357,
-          "allowed": 165776
+          "all-tools-catalog": 165828,
+          "bound": 15409,
+          "deferred": 15409,
+          "allowed": 165828
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41653,
-          "bound": 4326,
-          "deferred": 4326,
-          "allowed": 41653
+          "all-tools-catalog": 41689,
+          "bound": 4362,
+          "deferred": 4362,
+          "allowed": 41689
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2044,17 +2044,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 293958,
-          "bound": 38572,
-          "deferred": 38572,
-          "allowed": 293958
+          "all-tools-catalog": 294198,
+          "bound": 38812,
+          "deferred": 38812,
+          "allowed": 294198
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42296,
-          "bound": 6138,
-          "deferred": 6138,
-          "allowed": 42296
+          "all-tools-catalog": 42381,
+          "bound": 6223,
+          "deferred": 6223,
+          "allowed": 42381
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2069,17 +2069,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165161,
-          "bound": 13005,
-          "deferred": 13005,
-          "allowed": 165161
+          "all-tools-catalog": 165209,
+          "bound": 13053,
+          "deferred": 13053,
+          "allowed": 165209
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41452,
-          "bound": 3546,
-          "deferred": 3546,
-          "allowed": 41452
+          "all-tools-catalog": 41484,
+          "bound": 3578,
+          "deferred": 3578,
+          "allowed": 41484
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2094,17 +2094,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 251438,
-          "bound": 33242,
-          "deferred": 33242,
-          "allowed": 251438
+          "all-tools-catalog": 251536,
+          "bound": 33340,
+          "deferred": 33340,
+          "allowed": 251536
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42298,
-          "bound": 6518,
-          "deferred": 6518,
-          "allowed": 42298
+          "all-tools-catalog": 42349,
+          "bound": 6569,
+          "deferred": 6569,
+          "allowed": 42349
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2119,17 +2119,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 208665,
-          "bound": 20871,
-          "deferred": 20871,
-          "allowed": 208665
+          "all-tools-catalog": 208756,
+          "bound": 20962,
+          "deferred": 20962,
+          "allowed": 208756
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42005,
-          "bound": 4666,
-          "deferred": 4666,
-          "allowed": 42005
+          "all-tools-catalog": 42051,
+          "bound": 4712,
+          "deferred": 4712,
+          "allowed": 42051
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2144,17 +2144,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 166643,
-          "bound": 16188,
-          "deferred": 16188,
-          "allowed": 166643
+          "all-tools-catalog": 166688,
+          "bound": 16233,
+          "deferred": 16233,
+          "allowed": 166688
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41947,
-          "bound": 4608,
-          "deferred": 4608,
-          "allowed": 41947
+          "all-tools-catalog": 41977,
+          "bound": 4638,
+          "deferred": 4638,
+          "allowed": 41977
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2169,17 +2169,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 210420,
-          "bound": 25670,
-          "deferred": 25670,
-          "allowed": 210420
+          "all-tools-catalog": 210512,
+          "bound": 25762,
+          "deferred": 25762,
+          "allowed": 210512
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42444,
-          "bound": 5866,
-          "deferred": 5866,
-          "allowed": 42444
+          "all-tools-catalog": 42490,
+          "bound": 5912,
+          "deferred": 5912,
+          "allowed": 42490
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2194,17 +2194,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 252983,
-          "bound": 31655,
-          "deferred": 31655,
-          "allowed": 252983
+          "all-tools-catalog": 253081,
+          "bound": 31753,
+          "deferred": 31753,
+          "allowed": 253081
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42511,
-          "bound": 5933,
-          "deferred": 5933,
-          "allowed": 42511
+          "all-tools-catalog": 42561,
+          "bound": 5983,
+          "deferred": 5983,
+          "allowed": 42561
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2219,17 +2219,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 249135,
-          "bound": 21022,
-          "deferred": 21022,
-          "allowed": 249135
+          "all-tools-catalog": 249485,
+          "bound": 21372,
+          "deferred": 21372,
+          "allowed": 249485
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41739,
-          "bound": 3804,
-          "deferred": 3804,
-          "allowed": 41739
+          "all-tools-catalog": 41879,
+          "bound": 3944,
+          "deferred": 3944,
+          "allowed": 41879
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2244,17 +2244,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165455,
-          "bound": 13155,
-          "deferred": 13155,
-          "allowed": 165455
+          "all-tools-catalog": 165501,
+          "bound": 13201,
+          "deferred": 13201,
+          "allowed": 165501
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41549,
-          "bound": 3595,
-          "deferred": 3595,
-          "allowed": 41549
+          "all-tools-catalog": 41579,
+          "bound": 3625,
+          "deferred": 3625,
+          "allowed": 41579
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2269,17 +2269,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 165424,
-          "bound": 15155,
-          "deferred": 15155,
-          "allowed": 165424
+          "all-tools-catalog": 165490,
+          "bound": 15221,
+          "deferred": 15221,
+          "allowed": 165490
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41538,
-          "bound": 4261,
-          "deferred": 4261,
-          "allowed": 41538
+          "all-tools-catalog": 41582,
+          "bound": 4305,
+          "deferred": 4305,
+          "allowed": 41582
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2294,17 +2294,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 434688,
-          "all-tools-catalog": 336064,
-          "bound": 69028,
-          "deferred": 69028,
-          "allowed": 336064
+          "all-tools-catalog": 336263,
+          "bound": 69227,
+          "deferred": 69227,
+          "allowed": 336263
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42406,
-          "bound": 10632,
-          "deferred": 10632,
-          "allowed": 42406
+          "all-tools-catalog": 42471,
+          "bound": 10697,
+          "deferred": 10697,
+          "allowed": 42471
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2319,17 +2319,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207303,
-          "bound": 16981,
-          "deferred": 16981,
-          "allowed": 207303
+          "all-tools-catalog": 207400,
+          "bound": 17078,
+          "deferred": 17078,
+          "allowed": 207400
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41664,
-          "bound": 3693,
-          "deferred": 3693,
-          "allowed": 41664
+          "all-tools-catalog": 41713,
+          "bound": 3742,
+          "deferred": 3742,
+          "allowed": 41713
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2344,17 +2344,17 @@
         "calls": 3,
         "total": {
           "all-upfront": 163008,
-          "all-tools-catalog": 125005,
-          "bound": 11685,
-          "deferred": 11685,
-          "allowed": 125005
+          "all-tools-catalog": 125026,
+          "bound": 11706,
+          "deferred": 11706,
+          "allowed": 125026
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42037,
-          "bound": 4596,
-          "deferred": 4596,
-          "allowed": 42037
+          "all-tools-catalog": 42058,
+          "bound": 4617,
+          "deferred": 4617,
+          "allowed": 42058
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2369,17 +2369,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207118,
-          "bound": 16988,
-          "deferred": 16988,
-          "allowed": 207118
+          "all-tools-catalog": 207163,
+          "bound": 17033,
+          "deferred": 17033,
+          "allowed": 207163
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41616,
-          "bound": 3693,
-          "deferred": 3693,
-          "allowed": 41616
+          "all-tools-catalog": 41646,
+          "bound": 3723,
+          "deferred": 3723,
+          "allowed": 41646
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2419,17 +2419,17 @@
         "calls": 4,
         "total": {
           "all-upfront": 217344,
-          "all-tools-catalog": 167041,
-          "bound": 16280,
-          "deferred": 16280,
-          "allowed": 167041
+          "all-tools-catalog": 167099,
+          "bound": 16338,
+          "deferred": 16338,
+          "allowed": 167099
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42077,
-          "bound": 4636,
-          "deferred": 4636,
-          "allowed": 42077
+          "all-tools-catalog": 42114,
+          "bound": 4673,
+          "deferred": 4673,
+          "allowed": 42114
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2444,17 +2444,17 @@
         "calls": 5,
         "total": {
           "all-upfront": 271680,
-          "all-tools-catalog": 207358,
-          "bound": 19224,
-          "deferred": 19224,
-          "allowed": 207358
+          "all-tools-catalog": 207406,
+          "bound": 19272,
+          "deferred": 19272,
+          "allowed": 207406
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41678,
-          "bound": 4254,
-          "deferred": 4254,
-          "allowed": 41678
+          "all-tools-catalog": 41694,
+          "bound": 4270,
+          "deferred": 4270,
+          "allowed": 41694
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2469,17 +2469,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 434688,
-          "all-tools-catalog": 339116,
-          "bound": 46200,
-          "deferred": 46200,
-          "allowed": 339116
+          "all-tools-catalog": 339450,
+          "bound": 46534,
+          "deferred": 46534,
+          "allowed": 339450
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42751,
-          "bound": 6397,
-          "deferred": 6397,
-          "allowed": 42751
+          "all-tools-catalog": 42833,
+          "bound": 6479,
+          "deferred": 6479,
+          "allowed": 42833
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2494,17 +2494,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 434688,
-          "all-tools-catalog": 341811,
-          "bound": 54650,
-          "deferred": 54650,
-          "allowed": 341811
+          "all-tools-catalog": 342047,
+          "bound": 54886,
+          "deferred": 54886,
+          "allowed": 342047
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 43268,
-          "bound": 7889,
-          "deferred": 7889,
-          "allowed": 43268
+          "all-tools-catalog": 43347,
+          "bound": 7968,
+          "deferred": 7968,
+          "allowed": 43347
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2519,17 +2519,17 @@
         "calls": 7,
         "total": {
           "all-upfront": 380352,
-          "all-tools-catalog": 293455,
-          "bound": 37733,
-          "deferred": 37733,
-          "allowed": 293455
+          "all-tools-catalog": 293683,
+          "bound": 37961,
+          "deferred": 37961,
+          "allowed": 293683
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42216,
-          "bound": 6002,
-          "deferred": 6002,
-          "allowed": 42216
+          "all-tools-catalog": 42286,
+          "bound": 6072,
+          "deferred": 6072,
+          "allowed": 42286
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2544,17 +2544,17 @@
         "calls": 9,
         "total": {
           "all-upfront": 489024,
-          "all-tools-catalog": 385649,
-          "bound": 63204,
-          "deferred": 63204,
-          "allowed": 385649
+          "all-tools-catalog": 385926,
+          "bound": 63481,
+          "deferred": 63481,
+          "allowed": 385926
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 43336,
-          "bound": 7957,
-          "deferred": 7957,
-          "allowed": 43336
+          "all-tools-catalog": 43418,
+          "bound": 8039,
+          "deferred": 8039,
+          "allowed": 43418
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2569,17 +2569,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 248838,
-          "bound": 20485,
-          "deferred": 20485,
-          "allowed": 248838
+          "all-tools-catalog": 248942,
+          "bound": 20589,
+          "deferred": 20589,
+          "allowed": 248942
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 41686,
-          "bound": 3703,
-          "deferred": 3703,
-          "allowed": 41686
+          "all-tools-catalog": 41729,
+          "bound": 3746,
+          "deferred": 3746,
+          "allowed": 41729
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2594,17 +2594,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 250777,
-          "bound": 24064,
-          "deferred": 24064,
-          "allowed": 250777
+          "all-tools-catalog": 250917,
+          "bound": 24204,
+          "deferred": 24204,
+          "allowed": 250917
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42071,
-          "bound": 4416,
-          "deferred": 4416,
-          "allowed": 42071
+          "all-tools-catalog": 42146,
+          "bound": 4491,
+          "deferred": 4491,
+          "allowed": 42146
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2619,17 +2619,17 @@
         "calls": 10,
         "total": {
           "all-upfront": 543360,
-          "all-tools-catalog": 427859,
-          "bound": 103571,
-          "deferred": 103571,
-          "allowed": 427859
+          "all-tools-catalog": 428101,
+          "bound": 103813,
+          "deferred": 103813,
+          "allowed": 428101
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 43368,
-          "bound": 12408,
-          "deferred": 12408,
-          "allowed": 43368
+          "all-tools-catalog": 43449,
+          "bound": 12489,
+          "deferred": 12489,
+          "allowed": 43449
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2644,17 +2644,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 434688,
-          "all-tools-catalog": 334978,
-          "bound": 78851,
-          "deferred": 78851,
-          "allowed": 334978
+          "all-tools-catalog": 335159,
+          "bound": 79032,
+          "deferred": 79032,
+          "allowed": 335159
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42218,
-          "bound": 11594,
-          "deferred": 11594,
-          "allowed": 42218
+          "all-tools-catalog": 42278,
+          "bound": 11654,
+          "deferred": 11654,
+          "allowed": 42278
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2669,17 +2669,17 @@
         "calls": 6,
         "total": {
           "all-upfront": 326016,
-          "all-tools-catalog": 254113,
-          "bound": 73385,
-          "deferred": 73385,
-          "allowed": 254113
+          "all-tools-catalog": 254180,
+          "bound": 73452,
+          "deferred": 73452,
+          "allowed": 254180
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42865,
-          "bound": 15422,
-          "deferred": 15422,
-          "allowed": 42865
+          "all-tools-catalog": 42909,
+          "bound": 15466,
+          "deferred": 15466,
+          "allowed": 42909
         },
         "invalidations": {
           "all-upfront": 0,
@@ -2694,17 +2694,17 @@
         "calls": 8,
         "total": {
           "all-upfront": 434688,
-          "all-tools-catalog": 335417,
-          "bound": 40358,
-          "deferred": 40358,
-          "allowed": 335417
+          "all-tools-catalog": 335578,
+          "bound": 40519,
+          "deferred": 40519,
+          "allowed": 335578
         },
         "peak": {
           "all-upfront": 54336,
-          "all-tools-catalog": 42292,
-          "bound": 5779,
-          "deferred": 5779,
-          "allowed": 42292
+          "all-tools-catalog": 42342,
+          "bound": 5829,
+          "deferred": 5829,
+          "allowed": 42342
         },
         "invalidations": {
           "all-upfront": 0,

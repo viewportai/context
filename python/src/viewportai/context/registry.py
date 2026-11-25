@@ -37,7 +37,7 @@ from .tokens.counter import (
     resolve_counter,
     tool_text,
 )
-from .tools import skill_block, skill_section, tool_schema
+from .tools import RESOURCE_TOOL, SEARCH_TOOL, skill_block, skill_section, tool_schema
 
 __all__ = [
     "LoadOptions",
@@ -122,10 +122,13 @@ class _Internals:
         self.digest: str | None = None
 
 
-def _run_warm(counter: TokenCounter, texts: list[str]) -> None:
+def _run_warm(counter: TokenCounter, texts_of: Callable[[], list[str]]) -> None:
+    """Warm a counter that needs it. The texts are built only then: parsing every skill once more just to collect
+    them is the biggest cost of a load for the default estimator."""
     warm: Any = getattr(counter, "warm", None)
     if warm is None:
         return
+    texts = texts_of()
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -191,9 +194,9 @@ def load_skills(
     """
     sources, merged, counter = _prepare(from_, options)
     entries: list[_Entry] = [(source, entry) for source in sources for entry in source.read()]
-    _run_warm(counter, _texts_of(entries, merged))
+    _run_warm(counter, lambda: _texts_of(entries, merged))
     registry = _build(entries, {**merged, "counter": counter})
-    _run_warm(counter, [*_tool_texts(registry), *session_texts(registry)])
+    _run_warm(counter, lambda: [*_tool_texts(registry), *session_texts(registry)])
     return registry
 
 
@@ -538,6 +541,14 @@ def _plain_schema(schema: ToolSchema) -> dict[str, Any]:
 def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
     """Resolve and validate session options against a set of skills. Raises SpecError for unknown names."""
     issues: list[SpecIssue] = []
+    # A registry tool named like a built-in would shadow it, and count as always bound (no guard).
+    for reserved in (o.get("tool_name") or "load_skill", SEARCH_TOOL, RESOURCE_TOOL):
+        if reserved in i.tools:
+            issues.append(
+                _tool_issue(
+                    reserved, f'Tool name "{reserved}" is reserved for Context\'s built-in tool. Rename your tool.'
+                )
+            )
     for key in ("always", "required", "allow"):
         given: Sequence[str] = o.get(key) or ()
         for n in given:

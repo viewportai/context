@@ -9,9 +9,11 @@
 
 from __future__ import annotations
 
+import atexit
 import itertools
 import json
 import re
+import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -142,15 +144,32 @@ def fake_skills(spec: Mapping[str, FakeSkillSpec], **options: Unpack[RegistryOpt
     return SkillRegistry(skills, **merged)
 
 
+_TEMP_DIRS: list[Path] = []
+
+
+def _remove_temp_dirs() -> None:
+    for d in _TEMP_DIRS:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _temp_dir() -> Path:
+    """A fresh temp directory that is removed when the process exits."""
+    if not _TEMP_DIRS:
+        atexit.register(_remove_temp_dirs)
+    path = Path(tempfile.mkdtemp(prefix="viewport-skills-"))
+    _TEMP_DIRS.append(path)
+    return path
+
+
 def skills_dir(spec: Mapping[str, FakeSkillSpec], root: str | Path | None = None) -> Path:
     """Write real SKILL.md files (plus optional sidecar and extra files) into a directory and return it, so tests
-    exercise the real parser. Without ``root`` a fresh temp directory is made.
+    exercise the real parser. Without ``root`` a fresh temp directory is made and removed when the process exits.
 
     ::
 
         skills = load_skills(skills_dir({"refunds": {"description": "Refund orders.", "tools": ["issue_refund"]}}))
     """
-    base = Path(root) if root is not None else Path(tempfile.mkdtemp(prefix="viewport-skills-"))
+    base = Path(root) if root is not None else _temp_dir()
     for name, s in spec.items():
         directory = base / name
         directory.mkdir(parents=True, exist_ok=True)

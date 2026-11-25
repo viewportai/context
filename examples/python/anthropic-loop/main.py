@@ -11,6 +11,7 @@ from tools import issue_refund, lookup_order, search_docs  # noqa: E402
 from viewportai import context  # noqa: E402
 from viewportai.context.testing import call, load, say, script  # noqa: E402
 
+from anthropic.types import TextBlock, ToolUseBlock  # noqa: E402
 from viewportai.context.anthropic import with_skills  # noqa: E402
 
 
@@ -19,10 +20,11 @@ class FakeClient:
 
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
+        # Real SDK block objects, as `response.content` holds them: the loop below appends them inside dict messages.
         self.replies: list[dict[str, Any]] = [
-            {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "tu_1", "name": "load_skill", "input": {"name": "refunds"}}]},
-            {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "tu_2", "name": "lookup_order", "input": {"order_id": "A-1001"}}]},
-            {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Refunded."}]},
+            {"stop_reason": "tool_use", "content": [ToolUseBlock(type="tool_use", id="tu_1", name="load_skill", input={"name": "refunds"})]},
+            {"stop_reason": "tool_use", "content": [ToolUseBlock(type="tool_use", id="tu_2", name="lookup_order", input={"order_id": "A-1001"})]},
+            {"stop_reason": "end_turn", "content": [TextBlock(type="text", text="Refunded.")]},
         ]
 
     async def create(self, **request: Any) -> dict[str, Any]:

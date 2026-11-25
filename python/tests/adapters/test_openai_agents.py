@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import types
 from typing import Any
 
 import pytest
@@ -9,7 +10,7 @@ from agents.tool_context import ToolContext
 from viewportai.core import trace
 
 from viewportai.context import Skill, SkillRegistry
-from viewportai.context.openai_agents import core_tools, scripted_model, with_skills
+from viewportai.context.openai_agents import core_tools, run_options, scripted_model, with_skills
 from viewportai.context.testing import call, load, say, script
 
 from .support import RAN, REFUND_TOOLS, events_of, support
@@ -124,3 +125,52 @@ async def test_core_tools_keep_their_sdk_definition() -> None:
     assert seen == []
     with pytest.raises(TypeError):
         core_tools([object()])
+
+
+async def test_run_options_turn_an_unloaded_tool_call_into_a_refusal_the_model_reads() -> None:
+    RAN.clear()
+    reg = support()
+    model = scripted_model(script(call("issue_refund", order_id="A-1001", amount=5), load("refunds"), say("Loaded.")))
+    agent = with_skills(reg, Agent(name="support", model=model))
+    result = await Runner.run(agent, "Refund", context=reg.session(), run_config=run_options(reg))
+    assert str(result.final_output) == "Loaded."
+    assert RAN == []
+    # the second request carries the refusal as the tool output
+    sent: list[dict[str, Any]] = model.requests[1]["input"]
+    items = [i for i in sent if i.get("type") == "function_call_output"]
+    assert items
+    assert "issue_refund is not available. Load the refunds skill first." in str(items[0]["output"])
+    # errors for tools Context does not own keep the SDK message
+    config = run_options(reg)
+    fake = types.SimpleNamespace(kind="tool_not_found", tool_name="mystery", default_message="SDK message")
+    assert config.tool_error_formatter(fake) == "SDK message"
+    other = types.SimpleNamespace(kind="tool_exception", tool_name="issue_refund", default_message="boom")
+    assert config.tool_error_formatter(other) == "boom"
+
+
+async def test_run_history_items_replay_and_a_users_formatter_is_composed() -> None:
+    reg = support()
+    model = scripted_model(refund_script())
+    agent = with_skills(reg, Agent(name="support", model=model))
+    result = await Runner.run(agent, "Refund", context=reg.session())
+    items = result.to_input_list()
+    assert any(i.get("type") == "function_call" and i.get("call_id") for i in items)
+    assert any(i.get("type") == "function_call_output" for i in items)
+    assert reg.session(messages=items).loaded_names == ["refunds"]  # the load survives a rebuild from run history
+    assert reg.session(messages=items[:2]).loaded_names == []  # a call without its output did not happen
+
+    seen: list[str] = []
+
+    def mine(args: Any) -> str:
+        seen.append(args.kind)
+        return f"custom: {args.default_message}"
+
+    config = run_options(reg, tool_error_formatter=mine)
+    own = types.SimpleNamespace(kind="tool_exception", tool_name="issue_refund", default_message="boom")
+    assert config.tool_error_formatter(own) == "custom: boom"
+    assert seen == ["tool_exception"]
+    unknown = types.SimpleNamespace(kind="tool_not_found", tool_name="mystery", default_message="nope")
+    assert config.tool_error_formatter(unknown) == "custom: nope"
+    registry_tool = types.SimpleNamespace(kind="tool_not_found", tool_name="issue_refund", default_message="x")
+    assert config.tool_error_formatter(registry_tool) == "issue_refund is not available. Load the refunds skill first."
+    assert seen == ["tool_exception", "tool_not_found"]
