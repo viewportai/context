@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict, cast
 
 from viewportai.core import SpecError, SpecIssue, did_you_mean
 
+from ._shapes import as_list
 from .errors import ContextError, suggest
 
 if TYPE_CHECKING:
@@ -43,10 +44,8 @@ Expose = Literal["auto", "bound", "deferred", "allowed"]
 
 
 def _is_str_list(v: object) -> bool:
-    if not isinstance(v, list):
-        return False
-    items: list[Any] = v  # pyright: ignore[reportUnknownVariableType]
-    return all(isinstance(x, str) for x in items)
+    items = as_list(v)
+    return items is not None and all(isinstance(x, str) for x in items)
 
 
 def _is_count(n: object) -> bool:

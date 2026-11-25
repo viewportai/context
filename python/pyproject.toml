@@ -5,7 +5,7 @@ description = "Progressive skill and context loading for agents: a skills regist
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
-authors = [{ name = "Viewport" }]
+authors = [{ name = "Viewport", email = "hello@getviewport.com" }]
 keywords = ["ai", "agents", "skills", "context", "tokens", "prompt-caching", "langgraph", "claude-agent-sdk", "openai-agents"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -22,16 +22,16 @@ classifiers = [
 dependencies = ["viewport-core>=0.1.0", "pydantic>=2.7"]
 
 [project.optional-dependencies]
-tiktoken = ["tiktoken>=0.8"]
+tiktoken = ["tiktoken>=0.14"]
 otel = ["opentelemetry-api>=1.27"]
-anthropic = ["anthropic>=0.40"]
-openai = ["openai>=1.60"]
-gemini = ["google-genai>=1.0"]
+anthropic = ["anthropic>=2.14"]
+openai = ["openai>=3.59"]
+gemini = ["google-genai>=3.6"]
 # Adapter extras: the adapter modules pin and verify these (DESIGN 8).
-langgraph = ["langchain>=1.5", "langgraph>=1.2"]
+langgraph = ["langchain>=1.5.2", "langgraph>=1.2.24"]
 claude-agent-sdk = ["claude-agent-sdk>=0.2.189"]
 openai-agents = ["openai-agents>=0.26"]
-pydantic-ai = ["pydantic-ai-slim>=2.74"]
+pydantic-ai = ["pydantic-ai-slim>=2.75"]
 
 [project.scripts]
 viewport-context = "viewportai.context.cli:main"
@@ -101,7 +101,15 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ANN", "PLR", "S", "PLC0415", "PT011"]
+"tests/**" = ["ANN", "PLR", "S", "PLC0415", "PT011", "PT012"]
+# Adapters speak to loosely typed framework objects and import them inside a try block to explain the missing extra.
+"src/viewportai/context/langgraph.py" = ["ANN401", "F401", "PLC0415", "E402"]
+"src/viewportai/context/langgraph_testing.py" = ["ANN401"]
+"src/viewportai/context/openai_agents.py" = ["ANN401", "F401"]
+"src/viewportai/context/claude_agent_sdk.py" = ["ANN401", "F401"]
+"src/viewportai/context/anthropic.py" = ["ANN401", "F401"]
+"src/viewportai/context/openai.py" = ["ANN401", "F401"]
+"src/viewportai/context/pydantic_ai.py" = ["ANN401", "F401"]
 
 [tool.pyright]
 include = ["src", "tests"]

@@ -9,6 +9,7 @@ from viewportai.core import SpecError, SpecIssue, compile_matcher
 from viewportai.core.schema import SpecSource, Validator, define_validator
 
 from ._schemas import SCHEMAS
+from ._shapes import as_list
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -24,10 +25,10 @@ SchemaId = Literal["context/load-result/v1", "context/session-state/v1", "contex
 def _refine_triggers(value: object) -> list[SpecIssue]:
     """Trigger ``input`` matchers are checked by core's matcher compiler, the normative engine."""
     triggers = cast("dict[str, Any]", value).get("triggers") if isinstance(value, dict) else None
-    if not isinstance(triggers, list):
+    listed = as_list(triggers)
+    if listed is None:
         return []
     issues: list[SpecIssue] = []
-    listed: list[Any] = triggers  # pyright: ignore[reportUnknownVariableType]
     for i, t in enumerate(listed):
         if not isinstance(t, dict) or "input" not in t:
             continue

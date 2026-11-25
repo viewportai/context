@@ -534,7 +534,7 @@ def _tool_issue(name: str, message: str) -> SpecIssue:
 
 
 def _as_tool(t: Tool[Any] | Callable[..., Any]) -> Tool[Any]:
-    found: Any = t if isinstance(t, Tool) else tool(t)  # pyright: ignore[reportUnknownVariableType]
+    found: Any = t if isinstance(t, Tool) else tool(t)  # pyright: ignore[reportUnknownVariableType]  # core's tool() overloads are generic over the function's signature
     return found  # type: ignore[no-any-return]
 
 

@@ -246,3 +246,25 @@ describe("registry", () => {
     await expect(r.readResource("a", "x.md")).rejects.toThrow(/cannot read resources/);
   });
 });
+
+describe("built-in tools and core argument validation", () => {
+  it("a bad load_skill name is a readable result, also after another middleware wraps the tool", async () => {
+    const { wrapTool, toolMiddleware } = await import("@viewportai/core");
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const s = fakeSkills({ refunds: { description: "Refunds.", tools: ["t"] } }, { tools: [fakeTool("t")] }).session();
+    const load = s.tools.find((t) => t.name === "load_skill");
+    expect(load?.input_schema).toMatchObject({ properties: { name: { enum: ["refunds"] } } });
+    const seen: unknown[] = [];
+    const wrapped = wrapTool(
+      load as NonNullable<typeof load>,
+      toolMiddleware(async (c, next) => {
+        seen.push(c.args);
+        return next();
+      }),
+    );
+    expect(wrapped.input_schema).toEqual(load?.input_schema);
+    expect(await wrapped.execute({ name: "refund" })).toMatch(/Did you mean "refunds"/);
+    expect(seen).toEqual([{ name: "refund" }]);
+    expect((await s.call("load_skill", { name: "nope" })).load?.status).toBe("not_found");
+  });
+});

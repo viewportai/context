@@ -12,8 +12,9 @@ When you call the provider API yourself, `withSkills` from the `anthropic` or `o
 - The session is rebuilt from your messages on every call: the transcript is the state.
 - `toolResults` runs every call without a result yet, in order, on a session rebuilt from the messages before them,
   so a `load_skill` among them applies live and emits its event. Unbound tools are refused, never run.
-- Router and trigger loads are not in the transcript; they are remembered for the same conversation, or pass the
-  saved `state`.
+- Router and trigger loads are not in the transcript. TypeScript remembers them for the same conversation array;
+  in Python (lists cannot be weakly referenced), save `(await ctx.session(messages)).state` and pass it as
+  `state=` on the next call. Passing `state` works in both.
 
 **Anthropic.** The default exposure is `deferred`: every bindable tool is declared with `defer_loading`, and a
 `load_skill` result carries `tool_reference` blocks for the tools it binds. The tools array never changes, so loading

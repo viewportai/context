@@ -1071,6 +1071,20 @@ trusting the framework. Each is covered by adapter tests against the real SDK.
 - Deferred to 0.2: `mastra` (needs session identification inside tool execution and a parser for its message
   format) and a `gemini` subpath (no slug in FOUNDATIONS; `renderGemini` stays on the root export).
 
+### Adapter amendments (build, 2026-11-25, Python)
+
+- `anthropic` / `openai` host loops do not remember router or trigger loads between calls (Python lists cannot be
+  weakly referenced): save `(await ctx.session(messages)).state` and pass `state=`.
+- `claude_agent_sdk`: the Python SDK's `PreToolUse` input carries no server provenance, so the guard judges tools by
+  the exact `mcp__<server>__` prefix of the servers this adapter registered. A configured server reusing one of those
+  names would be judged too (it can only be denied, never allowed, by this hook).
+- `pydantic_ai`: `with_skills(skills, state_from=None)` returns a `SkillsToolset` built on `AbstractToolset`
+  (`DynamicToolset` re-enters its inner toolset whenever the factory returns a new object).
+- `session.call(tool, /, **args)` takes the tool name positionally so a tool argument called `name` works;
+  `session.dispatch(name, args, call_id=, sink=, attributes=)` is the full form. `on_event` takes the event only.
+- Built-in tools bypass core's argument validation in both languages (core c0ec5dc); an explicit opt-out is
+  requested from core.
+
 ## Build status
 
 Resume from here after a restart. Checked items are committed.
@@ -1079,10 +1093,10 @@ Resume from here after a restart. Checked items are committed.
 - [x] TS core green: registry, skill parsing, sources, session, prompt, renderers, estimator, testing helpers
 - [x] TS core hardening: coverage >= 90%, `prompt.dropped`, CLI, otel, counters, config file, conformance vectors (103 cases)
 - [x] TS adapters: ai-sdk, langgraph, claude-agent-sdk, openai-agents, anthropic, openai, otel (mastra, gemini deferred to 0.2)
-- [ ] Python core port (parity with TS, conformance green)
-- [ ] Python adapters: langgraph, claude_agent_sdk, openai_agents, pydantic_ai, anthropic, openai
-- [ ] Conformance runner (`make conformance`) both languages
+- [x] Python core port (parity with TS, conformance green)
+- [x] Python adapters: langgraph, claude_agent_sdk, openai_agents, pydantic_ai, anthropic, openai
+- [x] Conformance runner (`make conformance`) both languages
 - [x] Benchmark offline arm (`bench/run.ts`), results in `bench/RESULTS.md`, no headline number on the site
-- [ ] README, docs/ (index, quickstart, concepts, guides, reference), examples (no keys), CHANGELOG
+- [x] README, docs/ (index, quickstart, concepts, guides, reference; code included from examples), examples in both languages (no keys), CHANGELOG
 - [ ] `make check` green
 - [ ] Adversarial review clean

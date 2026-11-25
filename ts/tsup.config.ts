@@ -3,15 +3,7 @@ import { defineConfig } from "tsup";
 
 // One entry per subpath export (package.json "exports"). Adapter folders are built by their own engineers; an entry
 // is included only once its source exists, so the core builds on its own.
-const subpaths = [
-  "ai-sdk",
-  "langgraph",
-  "claude-agent-sdk",
-  "openai-agents",
-  "anthropic",
-  "openai",
-  "otel",
-];
+const subpaths = ["ai-sdk", "langgraph", "claude-agent-sdk", "openai-agents", "anthropic", "openai", "otel"];
 const present = subpaths.filter((p) => existsSync(`src/${p}/index.ts`));
 
 export default defineConfig({

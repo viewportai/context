@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+from typing import Any
+
+from langchain.agents import create_agent as _create_agent  # pyright: ignore[reportUnknownVariableType]  # generic over its own state types
+from langchain.agents.middleware import AgentMiddleware
+from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
+from viewportai.core import trace
+
+from viewportai.context.langgraph import core_tools, skills_delta, skills_reducer, with_skills
+from viewportai.context.langgraph_testing import ScriptedChatModel, scripted_model
+from viewportai.context.testing import call, load, say, script
+
+from .support import RAN, REFUND_TOOLS, events_of, support
+
+
+def create_agent(*args: Any, **kwargs: Any) -> Any:
+    """LangChain's agent graph is generic over its own state types; tests drive it untyped."""
+    return _create_agent(*args, **kwargs)
+
+
+def user(text: str) -> dict[str, Any]:
+    return {"messages": [{"role": "user", "content": text}]}
+
+
+def refund_script():
+    return script(load("refunds"), call("lookup_order", order_id="A-1001"), say("Refund on its way."))
+
+
+def names(model: ScriptedChatModel, i: int) -> list[str]:
+    return model.bound_tools[i]
+
+
+async def test_tools_appear_only_after_load_and_state_stores_the_load() -> None:
+    model = scripted_model(refund_script())
+    agent = create_agent(model, tools=[], middleware=[with_skills(support())])
+    out = await agent.ainvoke(user("My order A-1001 arrived damaged."))
+    assert names(model, 0) == ["load_skill"]
+    assert names(model, 1) == REFUND_TOOLS
+    assert "<available_skills>" in model.calls[0][0].text
+    assert [e["name"] for e in out["skills"]["loaded"]] == ["refunds"]
+    assert out["messages"][-1].content == "Refund on its way."
+
+
+async def test_unbound_call_is_refused_and_the_tool_never_runs() -> None:
+    RAN.clear()
+    model = scripted_model(script(call("issue_refund", order_id="A-1001", amount=5), say("Sorry.")))
+    agent = create_agent(model, tools=[], middleware=[with_skills(support())])
+    out = await agent.ainvoke(user("Refund A-1001"))
+    refusal = next(m for m in out["messages"] if m.type == "tool")
+    assert refusal.content == "issue_refund is not available. Load the refunds skill first."
+    assert refusal.status == "error"
+    assert RAN == []
+
+
+async def test_skill_load_event_lands_in_a_trace_scope() -> None:
+    agent = create_agent(scripted_model(refund_script()), tools=[], middleware=[with_skills(support())])
+    with trace() as t:
+        await agent.ainvoke(user("Refund A-1001"))
+    loads = events_of(t, "skill_load")
+    assert loads
+    assert loads[0].skill == "refunds"
+    assert loads[0].via == "model"
+    assert loads[0].status == "loaded"
+    assert [e.tool_name for e in events_of(t, "tool_call")] == ["load_skill", "lookup_order"]
+
+
+async def test_composes_with_other_middleware_tools_and_system_prompt() -> None:
+    @tool
+    def ping() -> str:
+        """Ping."""
+        return "pong"
+
+    seen: list[list[str]] = []
+
+    class Spy(AgentMiddleware):  # type: ignore[type-arg]
+        def wrap_model_call(self, request: Any, handler: Any) -> Any:
+            seen.append([t.name for t in request.tools])
+            return handler(request)
+
+        async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+            seen.append([t.name for t in request.tools])
+            return await handler(request)
+
+    model = scripted_model(refund_script())
+    agent = create_agent(model, tools=[ping], system_prompt="Base prompt.", middleware=[with_skills(support()), Spy()])
+    await agent.ainvoke(user("Refund A-1001"))
+    assert names(model, 0) == ["ping", "load_skill"]
+    assert seen[1] == ["ping", *REFUND_TOOLS[1:]] or seen[1] == ["ping", *REFUND_TOOLS]
+    assert model.calls[0][0].text.startswith("Base prompt.\n\n")
+
+
+async def test_checkpointer_restores_skills_on_the_next_turn() -> None:
+    cp = InMemorySaver()
+    reg = support()
+    model = scripted_model(script(load("refunds"), say("Loaded."), say("Still loaded.")))
+    agent = create_agent(model, tools=[], middleware=[with_skills(reg)], checkpointer=cp)
+    config = {"configurable": {"thread_id": "t1"}}
+    await agent.ainvoke(user("Refund"), config)
+    out = await agent.ainvoke(user("Again"), config)
+    assert [e["name"] for e in out["skills"]["loaded"]] == ["refunds"]
+    assert names(model, 2) == REFUND_TOOLS
+
+
+async def test_sync_invoke_and_core_tools() -> None:
+    @tool
+    def lookup_order(order_id: str) -> dict[str, Any]:
+        """Look up an order."""
+        return {"order_id": order_id, "status": "delivered"}
+
+    from viewportai.context import Skill, SkillRegistry
+
+    reg = SkillRegistry(
+        [Skill("orders", "Orders.", "Look up.", tools=["lookup_order"])], tools=core_tools([lookup_order])
+    )
+    model = scripted_model(script(load("orders"), call("lookup_order", order_id="A-1"), say("Done.")))
+    agent = create_agent(model, tools=[], middleware=[with_skills(reg)])
+    out = agent.invoke(user("Where is A-1?"))
+    lookup = next(m for m in out["messages"] if m.type == "tool" and m.name == "lookup_order")
+    assert "delivered" in str(lookup.content)
+
+
+def test_reducer_and_delta() -> None:
+    entry = {"name": "a", "hash": "h", "via": "model"}
+    state = skills_reducer(None, {"added": [entry], "removed": [], "called": ["t"], "registry": "r"})
+    assert state == {"v": 1, "loaded": [entry], "registry": "r", "called": ["t"]}
+    both = skills_reducer(state, {"added": [{"name": "b", "hash": "h", "via": "model"}, entry], "removed": []})
+    assert [e["name"] for e in both["loaded"]] == ["a", "b"]
+    assert [e["name"] for e in skills_reducer(both, {"added": [], "removed": ["a"]})["loaded"]] == ["b"]
+    whole: dict[str, Any] = {"v": 1, "loaded": []}
+    assert skills_reducer(state, whole) == whole
+    assert skills_reducer(None, None) == {"v": 1, "loaded": []}
+    session = support().session()
+    before = session.state
+    assert skills_delta(before, session) is None
+    session.load("refunds")
+    delta = skills_delta(before, session)
+    assert delta is not None
+    assert [e["name"] for e in delta["added"]] == ["refunds"]

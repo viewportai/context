@@ -1,13 +1,12 @@
 """Finding tool calls in a message list, in any common provider or framework shape."""
 
-# pyright: reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false
-# The module walks arbitrary provider JSON; isinstance narrowing of Any yields list[Unknown] for pyright.
-
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
+
+from ._shapes import as_list, as_map
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,14 +24,15 @@ class FoundCall:
 
 
 def _parse_args(v: object) -> dict[str, Any]:
-    if isinstance(v, dict):
-        return cast("dict[str, Any]", v)
+    direct = as_map(v)
+    if direct is not None:
+        return dict(direct)
     if isinstance(v, str):
         try:
             parsed: object = json.loads(v)
         except ValueError:
             return {}
-        return cast("dict[str, Any]", parsed) if isinstance(parsed, dict) else {}
+        return dict(as_map(parsed) or {})
     return {}
 
 
@@ -50,9 +50,9 @@ def _first(*values: object) -> Any:  # noqa: ANN401 - a JSON value of any shape
 
 def _calls_in(m: object) -> list[FoundCall]:
     """One message or item to the tool calls it contains."""
-    if not isinstance(m, dict):
+    msg = as_map(m)
+    if msg is None:
         return []
-    msg = cast("dict[str, Any]", m)
     out: list[FoundCall] = []
     # OpenAI Responses item: { type: "function_call", name, arguments, call_id }
     if msg.get("type") == "function_call" and isinstance(msg.get("name"), str):
@@ -65,15 +65,14 @@ def _calls_in(m: object) -> list[FoundCall]:
         )
         return out
     # OpenAI Chat / LangChain: tool_calls: [{ id, function: { name, arguments } } | { id, name, args }]
-    kwargs = cast("dict[str, Any]", msg.get("kwargs") if isinstance(msg.get("kwargs"), dict) else {})
-    tool_calls = _first(msg.get("tool_calls"), kwargs.get("tool_calls"))
-    if isinstance(tool_calls, list):
+    kwargs = as_map(msg.get("kwargs")) or {}
+    tool_calls = as_list(_first(msg.get("tool_calls"), kwargs.get("tool_calls")))
+    if tool_calls is not None:
         for c in tool_calls:
-            if not isinstance(c, dict):
+            call = as_map(c)
+            if call is None:
                 continue
-            call = cast("dict[str, Any]", c)
-            fn = call.get("function")
-            fn_map = cast("dict[str, Any]", fn) if isinstance(fn, dict) else None
+            fn_map = as_map(call.get("function"))
             name = cast("str | None", _first(_str(fn_map.get("name") if fn_map else None), _str(call.get("name"))))
             if name:
                 out.append(
@@ -83,12 +82,12 @@ def _calls_in(m: object) -> list[FoundCall]:
                 )
     # Content blocks: Anthropic { type: "tool_use", id, name, input }, AI SDK { type: "tool-call", toolCallId,
     # toolName, input }, Pydantic AI { part_kind: "tool-call", tool_name, tool_call_id, args }
-    content = _first(msg.get("content"), msg.get("parts"))
-    if isinstance(content, list):
+    content = as_list(_first(msg.get("content"), msg.get("parts")))
+    if content is not None:
         for b in content:
-            if not isinstance(b, dict):
+            block = as_map(b)
+            if block is None:
                 continue
-            block = cast("dict[str, Any]", b)
             if block.get("type") == "tool_use" and isinstance(block.get("name"), str):
                 out.append(FoundCall(block["name"], _str(block.get("id")), _parse_args(block.get("input"))))
             elif block.get("type") == "tool-call" and isinstance(block.get("toolName"), str):

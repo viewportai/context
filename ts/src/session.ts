@@ -807,19 +807,38 @@ export class Session {
       if (b.name === SEARCH_TOOL) return this.#callSearch(args);
       return this.#callLoad(args);
     };
-    return wrapTool({
+    const raw = {
       name: b.name,
       description: b.description,
       input_schema: b.input_schema,
       // The state change of a load happens synchronously inside run(), before anything is awaited.
       execute: async (args: Record<string, unknown>, ctx?: ToolContext) => {
-        const result = await run(args ?? {});
+        const result = await run(args && typeof args === "object" ? args : {});
         const slot = (ctx?.attributes as Record<symbol, { result?: ToolResult }> | undefined)?.[RESULT_SLOT];
         if (slot) slot.result = result;
         return result.content;
       },
-    } as Tool);
+    } as Tool;
+    return unvalidated(raw);
   }
+}
+
+const CORE_RAW = Symbol.for("viewportai.tool.raw");
+
+/**
+ * A recorded core tool whose arguments core does not validate against its schema. Built-in tools need this: a model's
+ * bad arguments (an unknown or hidden skill name) are a result the model reads (`not_found`, `not_allowed`, with a
+ * suggestion), decided by the session, not a schema error. Core validates JSON Schema tools before middlewares
+ * (core c0ec5dc), so the tool is recorded with a permissive schema, and the real schema is put back on the tool
+ * and on the raw tool later wraps start from (`wrapTool` keeps the recorded parser, so composing with HITL or
+ * other middlewares keeps both). Requested from core as an explicit opt-out (_work/core-requests.md).
+ */
+function unvalidated(tool: Tool): Tool {
+  const recorded = wrapTool({ ...tool, input_schema: { type: "object" } } as Tool) as Tool & Record<symbol, unknown>;
+  const out = { ...recorded, input_schema: tool.input_schema } as Tool;
+  const raw = recorded[CORE_RAW] as Tool | undefined;
+  Object.defineProperty(out, CORE_RAW, { value: raw ? { ...raw, input_schema: tool.input_schema } : tool });
+  return out;
 }
 
 /** A model may ask for a skill that is not manual and is inside `allow` when set. */
