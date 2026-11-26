@@ -1,8 +1,8 @@
 name: release
-# Written and committed, never run without the owner's yes (FOUNDATIONS 10.6).
+# Written and committed, never run without the owner's yes (FOUNDATIONS 10.6): manual trigger only, and the
+# workflow is disabled on GitHub until he enables it.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

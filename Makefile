@@ -2,7 +2,7 @@
 PNPM := corepack pnpm
 UV := uv
 .PHONY: setup setup-ts setup-py fix lint lint-ts lint-py types types-ts types-py test test-ts test-py \
-        conformance build build-ts build-py examples docs bench check
+        conformance build build-ts build-py examples docs bench perf perf-ts perf-py check
 
 setup: setup-ts setup-py
 setup-ts:
@@ -29,12 +29,18 @@ types-py:
 test: test-ts test-py
 test-ts:
 	cd ts && $(PNPM) exec vitest run --coverage --exclude test/perf.test.ts
-	# Timing targets (DESIGN 10) run alone, so the rest of the suite does not compete for the CPU.
-	cd ts && $(PNPM) exec vitest run test/perf.test.ts
 test-py:
 	cd python && $(UV) run pytest
-	# Timing targets (DESIGN 10) run alone, so the rest of the suite does not compete for the CPU.
-	cd python && $(UV) run pytest -m perf -q --no-cov
+
+# Timing targets (DESIGN 10: 1,000 skills load in under 500 ms, prompt() under 1 ms p50), run alone so nothing else
+# competes for the CPU. They print the measured times and warn on a miss; on a quiet machine,
+# `VIEWPORT_PERF_ENFORCE=1 make perf` makes a miss fail. Not part of `make check`: shared machines and hosted CI
+# runners are too noisy for a hard gate.
+perf: perf-ts perf-py
+perf-ts:
+	cd ts && $(PNPM) exec vitest run test/perf.test.ts --reporter=verbose
+perf-py:
+	cd python && $(UV) run pytest -m perf -q --no-cov -s
 
 conformance:
 	node scripts/conformance.mjs

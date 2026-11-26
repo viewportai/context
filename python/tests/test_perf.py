@@ -1,6 +1,7 @@
 """DESIGN 10 scale targets, measured: a 1,000-skill registry loads from disk in under 500 ms with the estimator, and
 ``prompt()`` takes under 1 ms (p50) with 50 skills loaded. Timings print (``pytest -s tests/test_perf.py``). The
-targets fail the run only where ``VIEWPORT_PERF_ENFORCE=1`` (CI, on a quiet runner); elsewhere a miss is a warning,
+targets fail the run only where ``VIEWPORT_PERF_ENFORCE=1`` (a quiet machine: ``VIEWPORT_PERF_ENFORCE=1 make perf``);
+elsewhere, CI included, a miss is a warning,
 because a shared machine's load says nothing about the code. ``VIEWPORT_PERF_SLACK`` (default 1) scales the limits.
 Timing tests run alone, not in the default suite: ``pytest -m perf``."""
 
@@ -78,7 +79,7 @@ def test_a_thousand_skills_load_from_disk_in_under_500_ms(tmp_path: Path) -> Non
         times.append((time.perf_counter() - t0) * 1000)
         assert registry.size == 1000
     best = min(times)
-    print(f"1,000-skill registry load: best {best:.0f} ms (runs {', '.join(f'{t:.0f}' for t in times)})")
+    print(f"TIMING python: 1,000-skill registry load: best {best:.0f} ms (runs {', '.join(f'{t:.0f}' for t in times)})")
     within_target(best, 500, "1,000-skill registry load (best of 3)")
 
 
@@ -101,5 +102,5 @@ async def test_prompt_p50_under_1_ms_with_50_skills_loaded(tmp_path: Path) -> No
         session.prompt(None, extra={"date": "2026-11-25"})
         times.append((time.perf_counter() - t0) * 1000)
     p50 = statistics.median(times)
-    print(f"prompt() with 50 skills loaded: p50 {p50:.3f} ms")
+    print(f"TIMING python: prompt() with 50 skills loaded: p50 {p50:.3f} ms")
     within_target(p50, 1, "prompt() p50 with 50 skills loaded")

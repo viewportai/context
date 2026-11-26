@@ -17,7 +17,8 @@ afterAll(async () => {
 import { loadSkills, type Tool } from "../src/index.js";
 
 const slack = Number(process.env.VIEWPORT_PERF_SLACK ?? "1");
-// Timing targets fail the run only in CI on a quiet runner (VIEWPORT_PERF_ENFORCE=1); elsewhere a miss is a warning,
+// Timing targets fail the run only with VIEWPORT_PERF_ENFORCE=1 (`VIEWPORT_PERF_ENFORCE=1 make perf` on a quiet machine);
+// elsewhere, hosted CI included, a miss is a warning,
 // because a shared machine's load says nothing about the code.
 const enforce = process.env.VIEWPORT_PERF_ENFORCE === "1";
 function withinTarget(value: number, limit: number, what: string): void {
@@ -72,7 +73,7 @@ describe("scale (DESIGN 10)", () => {
     }
     const best = Math.min(...times);
     console.log(
-      `1,000-skill registry load: best ${best.toFixed(0)} ms (runs ${times.map((t) => t.toFixed(0)).join(", ")})`,
+      `TIMING ts: 1,000-skill registry load: best ${best.toFixed(0)} ms (runs ${times.map((t) => t.toFixed(0)).join(", ")})`,
     );
     withinTarget(best, 500, "1,000-skill registry load (best of 3)");
   }, 60_000);
@@ -98,7 +99,7 @@ describe("scale (DESIGN 10)", () => {
       times.push(performance.now() - t0);
     }
     console.log(
-      `prompt() with 50 loaded skills: p50 ${median(times).toFixed(3)} ms; load p50 ${median(loads).toFixed(3)} ms, max ${Math.max(...loads).toFixed(2)} ms`,
+      `TIMING ts: prompt() with 50 loaded skills: p50 ${median(times).toFixed(3)} ms; load p50 ${median(loads).toFixed(3)} ms, max ${Math.max(...loads).toFixed(2)} ms`,
     );
     withinTarget(median(times), 1, "prompt() p50 with 50 skills loaded");
     withinTarget(median(loads), 5, "load p50 with 50 skills loaded");

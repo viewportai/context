@@ -108,6 +108,8 @@ Docs: [docs/](docs) (published at docs.getviewport.com/context). Design: [DESIGN
 ```sh
 make setup   # pnpm (corepack) and uv
 make check   # lint, types, tests, conformance (both languages), build, examples, docs
+make perf    # timing targets (1,000 skills load in under 500 ms, prompt() under 1 ms p50): prints, warns on a miss
+VIEWPORT_PERF_ENFORCE=1 make perf   # on a quiet machine: a miss fails
 ```
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md).

@@ -1105,6 +1105,56 @@
     ],
     "warnings": []
    }
+  },
+  {
+   "id": "tab-in-plain-value-is-a-load-error",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: tabs\there\n---\nBody.\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "tab-in-quoted-value-loads",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: \"tabs\there\"\nmetadata: { note: 'a\ttab' }   # a\ttab in a comment\n---\nBody.\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "skill": {
+     "name": "t",
+     "description": "tabs\there",
+     "instructions": "Body.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {
+      "note": "a\ttab"
+     },
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "metadata"
+     ],
+     "hash": "sha256:3371fb6edd7e4762d2a28287c8807789eb5a540c0175253e0d80dcce366dd783"
+    },
+    "issues": [],
+    "warnings": []
+   }
   }
  ]
 }

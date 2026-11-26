@@ -1142,7 +1142,10 @@ Behavior changes, both languages, pinned by conformance vectors where they touch
 refusal ever asks the model to do something it cannot do: model, router and trigger loads that still do not fit read
 "Nothing more can be unloaded to make room. Continue without it." (`evict`) or "Continue with the skills already
 loaded." (`reject`); only code loads get "Unload X first". Timing targets (DESIGN 10) stay documented at 500 ms and
-1 ms; they fail the build only in CI (`VIEWPORT_PERF_ENFORCE=1`) and warn locally. Built-in tools use core's
+1 ms. Hosted CI runners turned out too noisy for a hard gate (549 ms TS, 592 ms Python 3.11 on GitHub's shared
+runners), so the owner approved: the timing tests run in a separate, non-blocking `perf` CI job that reports the
+measured times in the job summary, `make perf` runs them locally (warn on a miss), and `VIEWPORT_PERF_ENFORCE=1 make
+perf` enforces them on a quiet machine. Built-in tools use core's
 `validate: false`.
 
 Known limits after the re-review: an `unload()` from code is lost when a session is rebuilt from `messages` (the

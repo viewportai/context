@@ -58,6 +58,11 @@ would reject.
 
 ## Validation
 
+Frontmatter is strict YAML, read the same way in both languages. Indent with spaces: a tab is allowed only inside a
+quoted value or a comment, so `description: "Use\twhen..."` loads and the same value unquoted is a load error naming
+the file, line and column ("tabs are only allowed inside quoted values and comments; use spaces"). Flow collections
+(`[...]`, `{...}`) nest at most 64 levels, and frontmatter is at most 64 KiB.
+
 Loading is strict and reports every problem at once, with file, line and path: unknown keys (with a "did you mean"),
 a `tools` entry with no registered tool, a `requires` cycle, a name that does not match its folder, two skills with
 one name, a body over its `budget`. Pass `strict: false` to load third-party folders leniently (warnings instead of
