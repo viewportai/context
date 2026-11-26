@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-from typing import TYPE_CHECKING, Annotated, Any, TypedDict, TypeVar, cast
+from typing import Annotated, Any, TypedDict, TypeVar, cast
 
 try:
     from langchain.agents.middleware import AgentMiddleware
-    from langchain.agents.middleware.types import PrivateStateAttr
+    from langchain.agents.middleware.types import ModelRequest, PrivateStateAttr
     from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
     from langchain_core.tools import BaseTool, StructuredTool
     from langgraph.types import Command
@@ -48,16 +48,14 @@ SKILLS_KEY = "_skills"
 agent's input and output schemas, so a client of a deployed graph can never write it (a forged ``skills`` input would
 otherwise bind tools of skills the model may not load). It is still checkpointed with the thread."""
 
+# Imported at runtime, not under TYPE_CHECKING: frameworks resolve the annotations of what this module hands them
+# (LangChain middleware hooks, tools, the state schema), and Python 3.14 evaluates annotations lazily.
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+
 from ._shapes import as_list, as_map
 from .langgraph_testing import ScriptedChatModel, scripted_model
-
-if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
-
-    from langchain.agents.middleware.types import ModelRequest
-
-    from .registry import SkillRegistry
-    from .session import Session, SessionState
+from .registry import SkillRegistry
+from .session import Session, SessionState
 
 _NATIVE = "viewportai.context.langgraph.call"
 

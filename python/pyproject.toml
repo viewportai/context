@@ -105,7 +105,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN", "PLR", "S", "PLC0415", "PT011", "PT012"]
 # Adapters speak to loosely typed framework objects and import them inside a try block to explain the missing extra.
-"src/viewportai/context/langgraph.py" = ["ANN401", "F401", "PLC0415", "E402"]
+# TC001-003: frameworks resolve the annotations of what langgraph.py hands them (3.14 evaluates lazily), so those
+# names are imported at runtime; tests/adapters/test_introspection.py guards it.
+"src/viewportai/context/langgraph.py" = ["ANN401", "F401", "PLC0415", "E402", "TC001", "TC002", "TC003"]
 "src/viewportai/context/langgraph_testing.py" = ["ANN401"]
 "src/viewportai/context/openai_agents.py" = ["ANN401", "F401"]
 "src/viewportai/context/claude_agent_sdk.py" = ["ANN401", "F401"]

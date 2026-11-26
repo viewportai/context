@@ -99,12 +99,19 @@ describe("defineSkill", () => {
 });
 
 describe("YAML limits", () => {
-  it("rejects deeply nested or oversized frontmatter before parsing, fast", () => {
-    const deep = `---\nname: a\ndescription: A.\nmetadata: ${"[".repeat(16_000)}${"]".repeat(16_000)}\n---\n`;
+  it("rejects deeply nested or oversized frontmatter, fast, and measures depth on what core parsed", () => {
+    // Past core's own cap (256) the parse itself stops, fast.
+    const huge = `---\nname: a\ndescription: A.\nmetadata: ${"[".repeat(16_000)}${"]".repeat(16_000)}\n---\n`;
     const t0 = performance.now();
-    const r = parseSkill(deep, { dirName: "a" });
+    const r = parseSkill(huge, { dirName: "a" });
     expect(performance.now() - t0).toBeLessThan(500);
-    expect(r.issues.map((i) => i.code)).toEqual(["context.yaml_too_deep"]);
+    expect(r.issues).toHaveLength(1);
+    // Past Context's own limit (64), at the line of the value that goes too deep.
+    const deep = `---\nname: a\ndescription: A.\nmetadata: ${"[".repeat(100)}${"]".repeat(100)}\n---\n`;
+    expect(parseSkill(deep, { dirName: "a" }).issues.map((i) => [i.code, i.line])).toEqual([
+      ["context.yaml_too_deep", 4],
+    ]);
+    // Brackets inside a quoted value are text, not nesting.
     const quoted = `---\nname: a\ndescription: "${"[".repeat(100)}"\n---\n`;
     expect(parseSkill(quoted, { dirName: "a" }).issues).toEqual([]);
     const big = `---\nname: a\ndescription: A.\nlicense: ${"x".repeat(70_000)}\n---\n`;

@@ -58,10 +58,16 @@ would reject.
 
 ## Validation
 
-Frontmatter is strict YAML, read the same way in both languages. Indent with spaces: a tab is allowed only inside a
-quoted value or a comment, so `description: "Use\twhen..."` loads and the same value unquoted is a load error naming
-the file, line and column ("tabs are only allowed inside quoted values and comments; use spaces"). Flow collections
-(`[...]`, `{...}`) nest at most 64 levels, and frontmatter is at most 64 KiB.
+Frontmatter is strict YAML, read the same way in both languages. Indent with spaces: a tab character is refused
+anywhere in the frontmatter, quoted values and comments included. To put a tab in a value, write the escape `\t`
+inside double quotes (`description: "Columns:\tname, price"`). Line endings are LF or CRLF; a bare CR is refused. Each
+of these is a load error naming the file, line and column. Mappings and lists nest at most 64 levels (brackets inside a
+quoted value or a comment are text and do not count), and frontmatter is at most 64 KiB. Keep frontmatter to plain keys and
+values: explicit keys (`? key`), tags, directives and the `...` document marker are refused, and a value that starts
+with or contains odd punctuation must be quoted (`description: ": ask first"`, not `description: : ask first`).
+In flow mappings put a space after each colon (`{ tools: [x] }`, not `{tools:[x]}`). An unclosed `[` or `{` is reported
+where it opens.
+The body below the frontmatter is Markdown and may contain anything.
 
 Loading is strict and reports every problem at once, with file, line and path: unknown keys (with a "did you mean"),
 a `tools` entry with no registered tool, a `requires` cycle, a name that does not match its folder, two skills with

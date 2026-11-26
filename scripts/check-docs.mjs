@@ -11,12 +11,18 @@
 // 5. Every example exists in both languages, except the pairs listed in COUNTERPARTS (a framework that exists in
 //    one language only, paired with its closest native counterpart in the other).
 // 2. Relative links resolve to files in the repo.
-// 3. Every MDX page has a `title` and `description`; every page is listed in its folder's meta.json and every
-//    listed page exists; docs/index.mdx carries a status label.
+// 3. Every MDX page's frontmatter parses with core's strict YAML loader (the docs site reads it too) and has a string
+//    `title` and `description`; every page is listed in its folder's meta.json and every listed page exists;
+//    docs/index.mdx carries a status label. Needs core's TS build (`make build` or the CI core step).
 // 4. No em dashes anywhere in README, docs or examples.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fail, log, repoRoot } from "./lib/proc.mjs";
+
+// Core's YAML loader, through the TS package's dependency link (the docs site parses frontmatter the same strict way).
+const { loadYaml } = await import(
+  new URL("../ts/node_modules/@viewportai/core/dist/yaml/index.js", import.meta.url).href
+);
 
 const problems = [];
 const rel = (p) => relative(repoRoot, p);
@@ -113,11 +119,27 @@ for (const file of docs) {
     }
   }
 
-  // 3. Frontmatter.
+  // 3. Frontmatter, parsed by core's YAML loader.
   if (file.endsWith(".mdx")) {
-    const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
-    for (const key of ["title", "description"]) {
-      if (!new RegExp(`^${key}: \\S`, "m").test(fm)) problems.push(`${rel(file)}: frontmatter needs ${key}`);
+    const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
+    if (fm === undefined) problems.push(`${rel(file)}: missing frontmatter`);
+    else {
+      let data;
+      try {
+        data = loadYaml(fm, { file: rel(file) }).value;
+      } catch (err) {
+        for (const i of err.issues ?? [{ message: String(err) }]) {
+          // +1: the frontmatter starts on the line after the opening ---.
+          problems.push(`${rel(file)}:${(i.line ?? 0) + 1}: frontmatter is not valid YAML: ${i.message}`);
+        }
+      }
+      if (data !== undefined) {
+        for (const key of ["title", "description"]) {
+          if (typeof data?.[key] !== "string" || data[key].trim() === "") {
+            problems.push(`${rel(file)}: frontmatter needs a string ${key}`);
+          }
+        }
+      }
     }
   }
 }

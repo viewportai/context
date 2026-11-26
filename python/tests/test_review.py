@@ -9,7 +9,7 @@ from viewportai.core import SpecError
 
 from helpers import lookup_order, plain_tool, support_skills
 from viewportai.context import ContextError, Skill, SkillRegistry, load_skills, parse_skill
-from viewportai.context.skill import MAX_YAML_CHARS, yaml_guard
+from viewportai.context.skill import MAX_YAML_CHARS, too_deep, yaml_guard
 from viewportai.context.testing import fake_skills, fake_tool, skills_dir
 from viewportai.context.transcript import answered_call_ids, is_model_message, transcript_events, user_text
 
@@ -197,13 +197,18 @@ def test_yaml_guard_limits() -> None:
         "context.yaml_too_large",
         f"x is larger than {MAX_YAML_CHARS} characters.",
     )
-    assert yaml_guard("a: " + "[" * 65, "x") == ("context.yaml_too_deep", "x nests deeper than 64 levels.")
-    assert yaml_guard("a: " + "[" * 64 + "]" * 64, "x") is None
-    assert yaml_guard('a: "' + "[" * 100 + '"', "x") is None
-    assert yaml_guard("a: '" + "{" * 100 + "'", "x") is None
-    assert yaml_guard("# " + "[" * 100 + "\nb: 1", "x") is None
-    assert yaml_guard('a: "\\"' + "[" * 100 + '"', "x") is None
     assert yaml_guard("a: 😀" * 3, "x") is None
+    # Depth is measured on what core parsed (the root mapping is level 1): quoted brackets and comments are text.
+    assert too_deep({"a": [[1]]}) is None
+    nested: object = 1
+    for _ in range(64):
+        nested = [nested]
+    assert too_deep({"a": nested}) == ["a", *([0] * 63)]
+    head = "---\nname: a\ndescription: A.\n"
+    deep = parse_skill(head + "metadata: " + "[" * 100 + "]" * 100 + "\n---\n", dir_name="a")
+    assert [(i.code, i.line) for i in deep.issues] == [("context.yaml_too_deep", 4)]
+    assert parse_skill('---\nname: a\ndescription: "' + "[" * 100 + '"\n---\n', dir_name="a").issues == []
+    assert parse_skill(head + "license: x  # " + "[" * 100 + "\n---\n", dir_name="a").issues == []
     big = parse_skill(
         "---\nname: a\ndescription: A.\n---\n", sidecar_text="v: " + "x" * MAX_YAML_CHARS, sidecar_file="s.yaml"
     )

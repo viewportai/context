@@ -33,7 +33,7 @@ import { rank } from "./routers/keyword.js";
 import type { Skill } from "./skill.js";
 import { normalizeText, truncateText } from "./text.js";
 import { countTool, toolText } from "./tokens/counter.js";
-import { findToolCalls, transcriptEvents } from "./transcript.js";
+import { transcriptEvents } from "./transcript.js";
 import { issuesOf } from "./validate.js";
 
 /**

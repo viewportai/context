@@ -895,7 +895,7 @@
      {
       "path": "",
       "code": "yaml_syntax",
-      "line": 2
+      "line": 1
      }
     ],
     "warnings": []
@@ -1051,41 +1051,9 @@
      {
       "path": "",
       "code": "context.yaml_too_deep",
-      "line": 2
+      "line": 4
      }
     ],
-    "warnings": []
-   }
-  },
-  {
-   "id": "yaml-depth-at-limit-and-quoted-brackets",
-   "input": {
-    "skill_md": "---\nname: ok\ndescription: \"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\" # [[[[\nmetadata: {}\ntriggers: []\n---\nBody.\n",
-    "dir_name": "ok"
-   },
-   "expect": {
-    "skill": {
-     "name": "ok",
-     "description": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
-     "instructions": "Body.",
-     "tools": [],
-     "requires": [],
-     "loading": "model",
-     "triggers": [],
-     "priority": 50,
-     "metadata": {},
-     "resources": [],
-     "scripts": [],
-     "extensions": {},
-     "frontmatter_keys": [
-      "name",
-      "description",
-      "metadata",
-      "triggers"
-     ],
-     "hash": "sha256:a87402d544d1e81c24519eab0749a6677d2c7ebd10541bace0907c3d14e96daf"
-    },
-    "issues": [],
     "warnings": []
    }
   },
@@ -1124,9 +1092,105 @@
    }
   },
   {
-   "id": "tab-in-quoted-value-loads",
+   "id": "yaml-quoted-brackets-are-text",
    "input": {
-    "skill_md": "---\nname: t\ndescription: \"tabs\there\"\nmetadata: { note: 'a\ttab' }   # a\ttab in a comment\n---\nBody.\n",
+    "skill_md": "---\nname: deep\ndescription: \"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"\n---\nBody.\n",
+    "dir_name": "deep"
+   },
+   "expect": {
+    "skill": {
+     "name": "deep",
+     "description": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+     "instructions": "Body.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:9925a083a7aefd7f229d3fdbce755d78cc66ec4521acce21d05926a280bebafd"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "yaml-depth-at-limit",
+   "input": {
+    "skill_md": "---\nname: ok\ndescription: Ok.\nmetadata: {}\ntriggers: [ ]\n---\nBody.\n",
+    "dir_name": "ok"
+   },
+   "expect": {
+    "skill": {
+     "name": "ok",
+     "description": "Ok.",
+     "instructions": "Body.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "metadata",
+      "triggers"
+     ],
+     "hash": "sha256:3117e27793ecad297db10e213e38cdcf14cab1b8c09cfd50456638a21926b7bf"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "tab-in-quoted-value-is-a-load-error",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: \"tabs\there\"\n---\nBody.\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "tab-in-comment-is-a-load-error",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: Tabs.  # a\ttab\n---\nBody.\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "tab-escape-in-double-quotes-loads",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: \"tabs\\there\"\n---\nBody.\n",
     "dir_name": "t"
    },
    "expect": {
@@ -1139,20 +1203,81 @@
      "loading": "model",
      "triggers": [],
      "priority": 50,
-     "metadata": {
-      "note": "a\ttab"
-     },
+     "metadata": {},
      "resources": [],
      "scripts": [],
      "extensions": {},
      "frontmatter_keys": [
       "name",
-      "description",
-      "metadata"
+      "description"
      ],
-     "hash": "sha256:3371fb6edd7e4762d2a28287c8807789eb5a540c0175253e0d80dcce366dd783"
+     "hash": "sha256:c5c6aa7851207085835413bb9e9d7c1ffa182dcf6f86691d93dd5abafa04cd97"
     },
     "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "bare-cr-is-a-load-error",
+   "input": {
+    "skill_md": "---\nname: t\ndescription: one\rtwo\n---\nBody.\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "yaml_syntax",
+      "line": 3
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "crlf-loads",
+   "input": {
+    "skill_md": "---\r\nname: t\r\ndescription: Line endings.\r\n---\r\nBody.\r\n",
+    "dir_name": "t"
+   },
+   "expect": {
+    "skill": {
+     "name": "t",
+     "description": "Line endings.",
+     "instructions": "Body.",
+     "tools": [],
+     "requires": [],
+     "loading": "model",
+     "triggers": [],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description"
+     ],
+     "hash": "sha256:28f1916ece972a3d87283b852040430d343c03f729c28b12c6327a026a63d21f"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "yaml-too-deep-block",
+   "input": {
+    "skill_md": "---\nname: deep\ndescription: Deep.\nmetadata:\n-\n  -\n    -\n      -\n        -\n          -\n            -\n              -\n                -\n                  -\n                    -\n                      -\n                        -\n                          -\n                            -\n                              -\n                                -\n                                  -\n                                    -\n                                      -\n                                        -\n                                          -\n                                            -\n                                              -\n                                                -\n                                                  -\n                                                    -\n                                                      -\n                                                        -\n                                                          -\n                                                            -\n                                                              -\n                                                                -\n                                                                  -\n                                                                    -\n                                                                      -\n                                                                        -\n                                                                          -\n                                                                            -\n                                                                              -\n                                                                                -\n                                                                                  -\n                                                                                    -\n                                                                                      -\n                                                                                        -\n                                                                                          -\n                                                                                            -\n                                                                                              -\n                                                                                                -\n                                                                                                  -\n                                                                                                    -\n                                                                                                      -\n                                                                                                        -\n                                                                                                          -\n                                                                                                            -\n                                                                                                              -\n                                                                                                                -\n                                                                                                                  -\n                                                                                                                    -\n                                                                                                                      -\n                                                                                                                        -\n                                                                                                                          -\n                                                                                                                            -\n                                                                                                                              -\n                                                                                                                                -\n                                                                                                                                  -\n                                                                                                                                    -\n                                                                                                                                      -\n                                                                                                                                        -\n                                                                                                                                          -\n                                                                                                                                            x\n---\nBody.\n",
+    "dir_name": "deep"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "",
+      "code": "context.yaml_too_deep",
+      "line": 68
+     }
+    ],
     "warnings": []
    }
   }

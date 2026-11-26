@@ -219,6 +219,13 @@ export function parseSkill(text: string, options: ParseOptions = {}): ParseResul
     for (const i of fromYaml) issues.push({ ...i, ...(i.line !== undefined && { line: i.line + 1 }) });
     return skip();
   }
+  const deep = tooDeep(doc.value);
+  if (deep) {
+    // +1: frontmatter lines start after the opening --- line of SKILL.md.
+    const line = (doc.locate(deep, "value")?.line ?? 1) + 1;
+    issues.push(at("", "context.yaml_too_deep", `Frontmatter nests deeper than ${MAX_YAML_DEPTH} levels.`, line));
+    return skip();
+  }
   const fm = doc.value;
   if (fm === null || typeof fm !== "object" || Array.isArray(fm)) {
     issues.push(at("", "context.frontmatter_invalid", "Frontmatter must be a YAML mapping.", 2));
@@ -258,6 +265,20 @@ export function parseSkill(text: string, options: ParseOptions = {}): ParseResul
           ],
         };
       side = loadYaml(options.sidecar.text, sideFile === undefined ? {} : { file: sideFile });
+      const deepSide = tooDeep(side.value);
+      if (deepSide) {
+        const line = side.locate(deepSide, "value")?.line ?? 1;
+        side = undefined;
+        soft.push(
+          at(
+            "",
+            "context.yaml_too_deep",
+            `agents/viewport.yaml nests deeper than ${MAX_YAML_DEPTH} levels.`,
+            line,
+            sideFile,
+          ),
+        );
+      }
     } catch (err) {
       const fromYaml = (err as { issues?: SpecIssue[] }).issues;
       if (!fromYaml) throw err;
@@ -350,35 +371,35 @@ function rootKey(i: SpecIssue): string {
 
 /** Largest frontmatter or sidecar accepted, in UTF-16 code units (real ones are a few hundred bytes). */
 export const MAX_YAML_CHARS = 65_536;
-/** Deepest flow nesting (`[` / `{`) accepted. Real frontmatter nests a few levels; parsers slow down badly past this. */
+/** Deepest nesting of mappings and lists accepted (the root mapping is level 1). Real frontmatter nests a few levels. */
 export const MAX_YAML_DEPTH = 64;
 
-/**
- * Cheap limits checked before the YAML parser runs, so a hostile SKILL.md cannot make loading slow (deeply nested flow
- * collections are quadratic in some parsers). Quotes and comments are skipped. Same rules in Python.
- */
+/** The size limit, checked before parsing (core's own caps bound the parse itself). Same rule in Python. */
 function yamlGuard(text: string, what: string): { code: string; message: string } | undefined {
   if (text.length > MAX_YAML_CHARS) {
     return { code: "context.yaml_too_large", message: `${what} is larger than ${MAX_YAML_CHARS} characters.` };
   }
-  let depth = 0;
-  let quote: string | undefined;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quote !== undefined) {
-      if (quote === '"' && c === "\\") i++;
-      else if (c === quote) quote = undefined;
-      continue;
+  return undefined;
+}
+
+/**
+ * The path of the first value nested deeper than MAX_YAML_DEPTH containers (the root mapping is level 1), measured on
+ * what core parsed, so brackets inside quoted values or comments are text and never count. Iterative, so the walk
+ * itself cannot overflow the stack. Same rule in Python.
+ */
+function tooDeep(value: unknown): Array<string | number> | undefined {
+  const stack: Array<{ v: unknown; path: Array<string | number>; depth: number }> = [{ v: value, path: [], depth: 0 }];
+  while (stack.length > 0) {
+    const { v, path, depth } = stack.pop() as (typeof stack)[number];
+    if (v === null || typeof v !== "object") continue;
+    if (depth + 1 > MAX_YAML_DEPTH) return path;
+    const entries: Array<[string | number, unknown]> = Array.isArray(v)
+      ? v.map((x, i) => [i, x])
+      : Object.entries(v as Record<string, unknown>);
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const [k, x] = entries[i] as [string | number, unknown];
+      stack.push({ v: x, path: [...path, k], depth: depth + 1 });
     }
-    if (c === '"' || c === "'") quote = c;
-    else if (c === "#" && (i === 0 || /\s/.test(text[i - 1] as string))) {
-      const nl = text.indexOf("\n", i);
-      i = nl === -1 ? text.length : nl;
-    } else if (c === "[" || c === "{") {
-      if (++depth > MAX_YAML_DEPTH) {
-        return { code: "context.yaml_too_deep", message: `${what} nests deeper than ${MAX_YAML_DEPTH} levels.` };
-      }
-    } else if ((c === "]" || c === "}") && depth > 0) depth--;
   }
   return undefined;
 }

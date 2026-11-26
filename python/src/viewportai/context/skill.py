@@ -17,6 +17,7 @@ from typing import Any, Final, Literal, cast
 from viewportai.core import SpecError, SpecIssue, jcs_digest
 from viewportai.core.yaml import load_yaml
 
+from ._shapes import as_list, as_map
 from ._validate import issues_of, offset_source, validate_document
 from .text import normalize_text, trim_ascii
 
@@ -373,34 +374,31 @@ def _utf16_length(text: str) -> int:
 
 
 def yaml_guard(text: str, what: str) -> tuple[str, str] | None:
-    """Cheap limits checked before the YAML parser runs, so a hostile SKILL.md cannot make loading slow (deeply nested
-    flow collections are quadratic in some parsers). Quotes and comments are skipped. Same rules as TypeScript; the
-    size limit counts UTF-16 code units like JavaScript's ``string.length``. Returns ``(code, message)`` or ``None``."""
+    """The size limit, checked before parsing (core's own caps bound the parse itself). The size counts UTF-16 code
+    units like JavaScript's ``string.length``. Same rule as TypeScript. Returns ``(code, message)`` or ``None``."""
     if _utf16_length(text) > MAX_YAML_CHARS:
         return "context.yaml_too_large", f"{what} is larger than {MAX_YAML_CHARS} characters."
-    depth = 0
-    quote: str | None = None
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if quote is not None:
-            if quote == '"' and c == "\\":
-                i += 1
-            elif c == quote:
-                quote = None
-        elif c in ('"', "'"):
-            quote = c
-        elif c == "#" and (i == 0 or text[i - 1].isspace()):
-            nl = text.find("\n", i)
-            i = n if nl == -1 else nl
-        elif c in "[{":
-            depth += 1
-            if depth > MAX_YAML_DEPTH:
-                return "context.yaml_too_deep", f"{what} nests deeper than {MAX_YAML_DEPTH} levels."
-        elif c in "]}" and depth > 0:
-            depth -= 1
-        i += 1
+    return None
+
+
+def too_deep(value: object) -> list[str | int] | None:
+    """The path of the first value nested deeper than ``MAX_YAML_DEPTH`` containers (the root mapping is level 1),
+    measured on what core parsed, so brackets inside quoted values or comments are text and never count. Iterative,
+    so the walk itself cannot overflow the stack. Same rule as TypeScript."""
+    stack: list[tuple[object, list[str | int], int]] = [(value, [], 0)]
+    while stack:
+        v, path, depth = stack.pop()
+        mapping, sequence = as_map(v), as_list(v)
+        if mapping is not None:
+            items: list[tuple[str | int, object]] = [(str(k), x) for k, x in mapping.items()]
+        elif sequence is not None:
+            items = list(enumerate(sequence))
+        else:
+            continue
+        if depth + 1 > MAX_YAML_DEPTH:
+            return path
+        for k, x in reversed(items):
+            stack.append((x, [*path, k], depth + 1))
     return None
 
 
@@ -458,6 +456,13 @@ def parse_skill(
         # core's load_yaml reports lines within the frontmatter; +1 maps them to SKILL.md (the opening --- line).
         issues.extend(replace(i, line=i.line + 1) if i.line is not None else i for i in err.issues)
         return skip()
+    deep = too_deep(doc.value)
+    if deep is not None:
+        # +1: frontmatter lines start after the opening --- line of SKILL.md.
+        pos = doc.locate(deep, "value")
+        line = (pos.line if pos is not None else 1) + 1
+        issues.append(at("", "context.yaml_too_deep", f"Frontmatter nests deeper than {MAX_YAML_DEPTH} levels.", line))
+        return skip()
     fm = doc.value
     if not isinstance(fm, dict):
         issues.append(at("", "context.frontmatter_invalid", "Frontmatter must be a YAML mapping.", 2))
@@ -489,6 +494,18 @@ def parse_skill(
                 side = load_yaml(sidecar_text, file=sidecar_file)
             except SpecError as err:
                 soft.extend(err.issues)
+            if side is not None and (deep_side := too_deep(side.value)) is not None:
+                pos = side.locate(deep_side, "value")
+                side = None
+                soft.append(
+                    at(
+                        "",
+                        "context.yaml_too_deep",
+                        f"agents/viewport.yaml nests deeper than {MAX_YAML_DEPTH} levels.",
+                        pos.line if pos is not None else 1,
+                        sidecar_file,
+                    )
+                )
         v = side.value if side is not None else None
         if side is not None and v is not None:
             if not isinstance(v, dict):

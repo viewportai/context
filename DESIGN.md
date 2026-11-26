@@ -1135,8 +1135,9 @@ Behavior changes, both languages, pinned by conformance vectors where they touch
   instead of a `ModelBehaviorError` that ends the run.
 - **Limits:** registry tools may not use a built-in's name (`load_skill` or a custom `tool_name`, `search_skills`,
   `read_skill_resource`); `SKILL.md` and `agents/viewport.yaml` must be regular files inside their skill (the sidecar
-  inside its own directory), at most 1 MiB; frontmatter and sidecar YAML at most 65,536 characters and 64 levels of
-  flow nesting, checked before parsing.
+  inside its own directory), at most 1 MiB; frontmatter and sidecar YAML at most 65,536 characters (checked before parsing)
+  and 64 levels of nesting, measured on the parsed value (quoted brackets are text; core's own 256-level cap bounds the
+  parse).
 
 **Owner decisions (2026-11-25, after the review).** `on_over_budget` defaults to `"evict"` (was `"reject"`), and no
 refusal ever asks the model to do something it cannot do: model, router and trigger loads that still do not fit read
