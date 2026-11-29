@@ -195,7 +195,7 @@ def test_run_options_refuse_with_loadable_skills_and_hide_hidden_tools() -> None
 
     s = reg.session()
     assert fmt(s, "pub_tool") == "pub_tool is not available. Load the public skill first."
-    assert fmt(s, "export_all") == "export_all cannot be used in this session."
+    assert fmt(s, "export_all") == "export_all is not available right now."
     assert fmt(s, "admin_wipe") == "SDK: not found"
     assert fmt(s, "zzz") == "SDK: not found"
     assert fmt(reg.session(allow=["ops"]), "pub_tool") == "SDK: not found"

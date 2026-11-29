@@ -256,17 +256,7 @@
           "via": "model",
           "tier": "transcript",
           "turn": 0
-         },
-         {
-          "name": "escalation",
-          "hash": "sha256:54a67d828b3cbcd40069184518b67e2d4e2ae337e0a83c5fa7f8bdb13afc476c",
-          "via": "trigger",
-          "tier": "session",
-          "turn": 0
          }
-        ],
-        "called": [
-         "issue_refund"
         ]
        },
        "loaded": [
@@ -287,12 +277,6 @@
          "via": "model",
          "tier": "transcript",
          "tokens": 44
-        },
-        {
-         "name": "escalation",
-         "via": "trigger",
-         "tier": "session",
-         "tokens": 20
         }
        ],
        "visible": [
@@ -2232,9 +2216,6 @@
           "tier": "transcript",
           "turn": 0
          }
-        ],
-        "called": [
-         "lookup_order"
         ]
        },
        "loaded": [
@@ -2263,6 +2244,341 @@
         "lookup_order",
         "search_docs",
         "draft_reply"
+       ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "replay-never-opens-a-tool-called-trigger",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ]
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "refund A-1"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "l1",
+        "name": "load_skill",
+        "input": {
+         "name": "refunds"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "r1",
+        "name": "issue_refund",
+        "input": {
+         "order_id": "A-1",
+         "amount": 1
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "l1",
+        "content": "..."
+       },
+       {
+        "type": "tool_result",
+        "tool_use_id": "r1",
+        "content": "refused"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "r2",
+        "name": "issue_refund",
+        "input": {
+         "order_id": "A-1",
+         "amount": 1
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "r2",
+        "content": "...",
+        "is_error": true
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "r3",
+        "name": "issue_refund",
+        "input": {
+         "order_id": "A-1",
+         "amount": 1
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "r3",
+        "content": "..."
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "op": "state"
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "state": {
+        "v": 1,
+        "registry": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+        "loaded": [
+         {
+          "name": "orders",
+          "hash": "sha256:899dee6ae0e156a5d8b8b1e476f01895d89a2c14147e9c342f35459337c0b47b",
+          "via": "requires",
+          "tier": "transcript",
+          "turn": 0
+         },
+         {
+          "name": "refunds",
+          "hash": "sha256:941ef907971e268dc0801189220b907b08b182b8f3ac7c3ba8928242d1eccaff",
+          "via": "model",
+          "tier": "transcript",
+          "turn": 0
+         }
+        ]
+       },
+       "loaded": [
+        {
+         "name": "voice",
+         "via": "always",
+         "tier": "static",
+         "tokens": 21
+        },
+        {
+         "name": "orders",
+         "via": "requires",
+         "tier": "transcript",
+         "tokens": 25
+        },
+        {
+         "name": "refunds",
+         "via": "model",
+         "tier": "transcript",
+         "tokens": 44
+        }
+       ],
+       "visible": [
+        "load_skill",
+        "get_time",
+        "lookup_order",
+        "issue_refund"
        ]
       },
       "events": []

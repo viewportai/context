@@ -19,12 +19,14 @@ may load, and one tool, `load_skill`.
 |---|---|---|
 | `always` | You, up front | The static part of the system prompt |
 | `model` (default) | The model, by calling `load_skill` | The `load_skill` tool result, in the conversation |
-| `router` | A router, on each new user input | The session part of the system prompt |
-| `trigger` | Matchers on the user input, or a `tool_called` rule | The session part of the system prompt |
+| `router` | A router, on each new user input | The session part of the system prompt; not in the catalog, and the model cannot load it |
+| `trigger` | Matchers on the user input, or a `tool_called` rule | The session part of the system prompt; not in the catalog, and the model cannot load it |
 | `manual` | Your code only (`session.load`) | The session part of the system prompt; hidden from the catalog and the model |
 
 A session can mix them. `requires` loads dependencies first, through the same strategy as the skill that needs
-them. A skill is loadable by the model only if every skill it requires is loadable too (or already loaded).
+them: a dependency must be a `model` skill inside `allow`, so a model load can never pull in a gate. A `router` or
+`trigger` skill is a gate the
+model cannot open by naming it; the catalog and the `load_skill` enum list only `model` skills.
 
 ## load_skill
 
@@ -57,12 +59,14 @@ deterministic), and `load_skill` takes a plain name.
 
 ## The transcript is the state
 
-Every model load is a `load_skill` call and result in the conversation, and triggers are functions of the
-conversation. So a session can be rebuilt from any message list (Anthropic, OpenAI, AI SDK, LangChain and Pydantic
-AI shapes) with no extra storage. Replay is strict: only tool calls in messages the model wrote count, a `load_skill`
+Every model load is a `load_skill` call and result in the conversation, and input triggers are functions of the
+user's messages. So a session can be rebuilt from any message list (Anthropic, OpenAI, AI SDK, LangChain and Pydantic
+AI shapes) with no extra storage. Replay is strict: only calls in messages the model wrote count, a `load_skill`
 counts only once its result is in the transcript (an aborted step loaded nothing), and input triggers fire again for
-each user message, in order. Router picks and code loads are not in the transcript: adapters keep them in the
-framework's state, or you pass the saved `state`.
+each user message, in order. Other tool calls in a history are never replayed: a transcript cannot prove a call
+succeeded, and a client can write one, so `tool_called` triggers fire only from calls the live session ran and saw
+succeed. Router picks, code loads and `tool_called` trigger loads are not rebuilt from the transcript: adapters keep
+them in the framework's state, or you pass the saved `state`.
 
 One limit: an `unload()` from code is not in the transcript, so a session rebuilt from `messages` replays the
 model's original `load_skill` and loads the skill again, even with `state` passed. If your host unloads skills, persist

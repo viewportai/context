@@ -1,5 +1,6 @@
 # One task interface. `make check` runs everything in order.
-PNPM := corepack pnpm
+# Node 25 and later ship without corepack: fall back to a pnpm on PATH (npm install -g pnpm@10, or corepack).
+PNPM := $(shell command -v corepack >/dev/null 2>&1 && echo "corepack pnpm" || echo pnpm)
 UV := uv
 .PHONY: setup setup-ts setup-py fix lint lint-ts lint-py types types-ts types-py test test-ts test-py \
         conformance build build-ts build-py examples docs bench bench-update perf perf-ts perf-py check
@@ -28,7 +29,7 @@ types-py:
 
 test: test-ts test-py
 test-ts:
-	cd ts && $(PNPM) exec vitest run --coverage --exclude test/perf.test.ts
+	cd ts && $(PNPM) exec vitest run --coverage --exclude test/perf.test.ts $(VITEST_FLAGS)
 test-py:
 	cd python && $(UV) run pytest --cov --cov-report=term-missing:skip-covered
 

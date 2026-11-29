@@ -202,6 +202,8 @@ class _Plan:
     static_set: frozenset[str]
     loadable: list[Skill]
     loadable_set: frozenset[str]
+    routable: list[Skill]
+    """Skills a router may pick: ``router`` and ``model`` skills inside the grant, with loadable dependencies."""
     search_mode: bool
     builtins: list[ToolSchema]
     catalog: str | None
@@ -287,8 +289,16 @@ def _fail(kind: str, message: str) -> ToolResult:
 
 
 def _model_may_load(s: Skill, o: ResolvedOptions) -> bool:
-    """A model may ask for a skill that is not manual and is inside ``allow`` when set (code loads check it too)."""
-    return s.loading != "manual" and (o.allow is None or s.name in o.allow)
+    """The model may load only ``loading: model`` skills inside ``allow``: a ``router`` or ``trigger`` skill is a gate
+    the model cannot open by naming it. Code loads check ``allow`` on their own."""
+    return s.loading == "model" and (o.allow is None or s.name in o.allow)
+
+
+def _dependency_may_load(s: Skill, o: ResolvedOptions) -> bool:
+    """A dependency loads through the skill that requires it, so it must be a skill the model could load itself: a
+    ``model`` skill inside ``allow`` (static skills are already loaded). A ``router``, ``trigger`` or ``manual``
+    dependency would let a model load open a gate."""
+    return s.loading == "model" and (o.allow is None or s.name in o.allow)
 
 
 def _json_default(value: object) -> object:
@@ -327,6 +337,25 @@ def _matchers_of(s: Skill) -> list[CompiledMatcher]:
     return m
 
 
+_RESULT_MATCHERS: WeakKeyDictionary[Skill, list[tuple[str, CompiledMatcher | None]]] = WeakKeyDictionary()
+
+
+def _result_matchers_of(s: Skill) -> list[tuple[str, CompiledMatcher | None]]:
+    """A skill's tool_called triggers, with their ``result`` matchers compiled once."""
+    m = _RESULT_MATCHERS.get(s)
+    if m is None:
+        m = [
+            (
+                str(t["tool_called"]),
+                compile_matcher(t["result"], at=f"triggers[{i}].result") if "result" in t else None,
+            )
+            for i, t in enumerate(s.triggers)
+            if "tool_called" in t
+        ]
+        _RESULT_MATCHERS[s] = m
+    return m
+
+
 def _plan_for(registry: SkillRegistry) -> _Plan:
     hit = _PLANS.get(registry)
     if hit is not None:
@@ -357,11 +386,22 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
             statics.append(
                 _Entry(n, s.hash, "always" if n == name else "requires", "static", 0, count(skill_section(s)))
             )
-    loadable = [
+
+    # The model loads only `loading: model` skills; a router picks `router` and `model` skills; triggers fire only
+    # their own skills. Dependencies load through the skill that requires them, so they must be granted `model` skills.
+    def deps_ok(s: Skill) -> bool:
+        return all(
+            n == s.name or n in static_set or _dependency_may_load(registry.get(n), o) for n in registry.closure(s.name)
+        )
+
+    loadable = [s for s in registry if s.name not in static_set and _model_may_load(s, o) and deps_ok(s)]
+    routable = [
         s
         for s in registry
         if s.name not in static_set
-        and all(n in static_set or _model_may_load(registry.get(n), o) for n in registry.closure(s.name))
+        and s.loading in ("router", "model")
+        and (o.allow is None or s.name in o.allow)
+        and deps_ok(s)
     ]
     search_mode = len(loadable) > o.catalog_limit
     builtins: list[ToolSchema] = []
@@ -395,6 +435,7 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
         static_set=frozenset(static_set),
         loadable=loadable,
         loadable_set=frozenset(s.name for s in loadable),
+        routable=routable,
         search_mode=search_mode,
         builtins=builtins,
         catalog=catalog,
@@ -520,7 +561,7 @@ class Session:
         if tool not in self._tool_index()[1] or tool not in self.registry.tools:
             return None
         if not self.is_bound(tool):
-            return ToolNotLoaded(tool, self._granted_owners(tool)).message
+            return self._not_loaded(tool).message
         loaded_now = self._pending.get(tool)
         return None if loaded_now is None else ToolNotLoaded(tool, [], next_step=loaded_now).message
 
@@ -742,10 +783,12 @@ class Session:
         return slot.result or ToolResult(ok=True, value=value, content=_content_of(value))
 
     def sync(self, messages: Sequence[object]) -> Session:
-        """Replay ``load_skill`` calls (and bound tool calls, for ``tool_called`` triggers) found in a conversation
-        that this session has not seen yet, in order, through the same decisions as live calls. Idempotent by
-        tool-call id. Emits no events: they were emitted when the calls happened. Accepts Anthropic, OpenAI (Chat and
-        Responses), AI SDK, LangChain and Pydantic AI message shapes."""
+        """Replay the explicit loads in a conversation that this session has not seen yet, in order: the model's
+        answered ``load_skill`` calls, and input triggers over past user messages. Tool calls in the history are never
+        replayed: ``tool_called`` triggers fire only from calls this session ran and saw succeed (keep them across
+        rebuilds with ``session.state``), so a failed, refused or forged call in a history cannot open one. Idempotent
+        by tool-call id. Emits no events: they were emitted when the calls happened. Accepts Anthropic, OpenAI (Chat
+        and Responses), AI SDK, LangChain and Pydantic AI message shapes."""
         with self._lock:
             for event in transcript_events(messages):
                 if isinstance(event, InputEvent):
@@ -757,13 +800,15 @@ class Session:
                     if call.id in self._replayed:
                         continue
                     self._replayed.add(call.id)
-                if call.name == self.options.tool_name:
-                    # A load the model never saw the result of (an aborted step) did not happen.
-                    name = call.args.get("name")
-                    if event.answered and isinstance(name, str) and name in self._plan.loadable_set:
-                        self._load(name, "model", "transcript", emit_events=False)
-                elif call.name in self.registry.tools and self.is_bound(call.name):
-                    self._record_call(call.name, emit_events=False)
+                # A load the model never saw the result of (an aborted step) did not happen.
+                name = call.args.get("name")
+                if (
+                    call.name == self.options.tool_name
+                    and event.answered
+                    and isinstance(name, str)
+                    and name in self._plan.loadable_set
+                ):
+                    self._load(name, "model", "transcript", emit_events=False)
         return self
 
     def _replay_triggers(self, input: str) -> None:
@@ -841,12 +886,12 @@ class Session:
 
             async def execute(args: object, ctx: ToolContext | None) -> object:
                 if not self.is_bound(tool.name):
-                    raise ToolNotLoaded(tool.name, self._granted_owners(tool.name))
+                    raise self._not_loaded(tool.name)
                 loaded_now = self._pending.get(tool.name)
                 if loaded_now is not None:
                     raise ToolNotLoaded(tool.name, self._granted_owners(tool.name), next_step=loaded_now)
                 result = await tool.execute(args, ctx)
-                self._record_call(tool.name, emit_events=True)
+                self._record_call(tool.name, result, emit_events=True)
                 return result
 
             guarded = tool.replace(execute=execute)
@@ -891,21 +936,32 @@ class Session:
             if sent["name"] in self.registry:
                 self._sent.append(self._entry(self.registry.get(sent["name"]), "model", "transcript", 0, sent["hash"]))
         self._commit(entries)
+        # `called` is a record, never a gate: tool_called triggers are judged on each live call (and its result), so
+        # a restored list neither opens a trigger nor keeps one from firing on the next successful call.
 
     def _could_have_loaded(self, e: Mapping[str, Any]) -> bool:
-        """Whether a saved entry is consistent with how this session could have loaded it: model and router loads only
-        of skills the model may load (not ``manual``, inside ``allow``), trigger loads only of trigger skills.
+        """Whether a saved entry is consistent with how this session could have loaded it: model loads only of skills
+        the model may load, router loads only of skills a router may pick, trigger loads only of trigger skills.
         ``requires`` entries are re-derived from their dependents, never taken on their own. ``manual`` (code) loads
         are the host's call, so state that a client can write must never reach ``state=`` unchecked. Every entry,
         ``manual`` included, must be inside ``allow`` with everything it requires."""
         if self._outside_grant(e["name"]) is not None:
             return False
         via = e["via"]
-        if via in ("model", "router"):
+        if via == "model":
             return e["name"] in self._plan.loadable_set
+        if via == "router":
+            return any(s.name == e["name"] for s in self._plan.routable)
         if via == "trigger":
             return any(t.name == e["name"] for t in self._plan.trigger_skills)
         return bool(via == "manual")
+
+    def _not_loaded(self, tool: str) -> ToolNotLoaded:
+        """The refusal for a tool that is not bound: name the skills the model may load; with none, say the tool may
+        become available (a granted trigger, router or code-only skill binds it) or cannot be used in this session."""
+        owners = self._granted_owners(tool)
+        later = not owners and any(s in self._plan.granted for s in self.registry.owners_of(tool))
+        return ToolNotLoaded(tool, owners, later=later)
 
     def _granted_owners(self, tool: str) -> list[str]:
         """Skills binding ``tool`` that the model may load: refusals never point the model at a load that would
@@ -989,7 +1045,13 @@ class Session:
                 order = [
                     e.name
                     for _, e in sorted(
-                        ((i, e) for i, e in enumerate(kept) if e.via in _EVICTABLE and e.name not in protect),
+                        # A model load evicts only other model loads: a trigger or router load is policy the model
+                        # must not strip.
+                        (
+                            (i, e)
+                            for i, e in enumerate(kept)
+                            if e.via in _EVICTABLE and (via != "model" or e.via == "model") and e.name not in protect
+                        ),
                         key=lambda p: (reg.get(p[1].name).priority, p[0]),
                     )
                 ]
@@ -1153,7 +1215,7 @@ class Session:
                     (
                         n
                         for n in reg.closure(name)
-                        if n != name and n not in plan.static_set and not _model_may_load(reg.get(n), self.options)
+                        if n != name and n not in plan.static_set and not _dependency_may_load(reg.get(n), self.options)
                     ),
                     None,
                 )
@@ -1201,16 +1263,23 @@ class Session:
             return _fail(info.type, info.message)
         return ToolResult(ok=True, value=content, content=content)
 
-    def _record_call(self, name: str, *, emit_events: bool) -> None:
+    def _record_call(self, name: str, value: object, *, emit_events: bool) -> None:
+        """A live call to ``name`` returned ``value`` without raising: fire the tool_called triggers of trigger skills
+        not loaded now whose ``result`` matcher (if any) accepts the value. Judged on every call, so a failed attempt
+        does not use the trigger up and an evicted policy skill comes back on the next qualifying call."""
         with self._lock:
-            if name in self._called:
-                return
             self._called[name] = None
             for s in self._plan.trigger_skills:
                 if self.has(s.name):
                     continue
-                if any(t.get("tool_called") == name for t in s.triggers if "tool_called" in t):
-                    self._load(s.name, "trigger", "session", emit_events=emit_events)
+                if any(
+                    tool == name and (result is None or result.match(value).passed)
+                    for tool, result in _result_matchers_of(s)
+                ):
+                    r = self._load(s.name, "trigger", "session", emit_events=emit_events)
+                    # Mid-step, like a model load: calls the model wrote before the gate opened wait for the next step.
+                    for t in r.tools if r.status == "loaded" else ():
+                        self._pending.setdefault(t, s.name)
 
     def _apply_input(self, input: str, *, allow_async: bool) -> Awaitable[None] | None:
         """Triggers, then the router, for a new input. Returns an awaitable only for an async router."""
@@ -1225,7 +1294,7 @@ class Session:
             router = self.options.router
             if router is None:
                 return None
-            candidates = [s for s in self._plan.loadable if not self.has(s.name) and s.loading in ("router", "model")]
+            candidates = [s for s in self._plan.routable if not self.has(s.name)]
             allowed = {s.name for s in candidates}
 
             def apply(names: Sequence[str]) -> None:

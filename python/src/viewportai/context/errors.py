@@ -89,15 +89,17 @@ class ToolNotLoaded(ContextError):
     """Skills that bind it and the model may load, sorted. Loading any one makes the tool callable. Empty when
     none can: the tool cannot be used in this session."""
 
-    def __init__(self, tool: str, skills: Sequence[str], *, next_step: str | None = None) -> None:
+    def __init__(self, tool: str, skills: Sequence[str], *, next_step: str | None = None, later: bool = False) -> None:
         which = f"the {skills[0]} skill" if len(skills) == 1 else f"one of these skills: {', '.join(skills)}"
         message = (
             f"{tool} is not available yet: the {next_step} skill was loaded in this same step. "
             f"Read its instructions, then call {tool} in your next step."
             if next_step is not None
-            else f"{tool} cannot be used in this session."
-            if not skills
             else f"{tool} is not available. Load {which} first."
+            if skills
+            else f"{tool} is not available right now."
+            if later
+            else f"{tool} cannot be used in this session."
         )
         details: Mapping[str, object] = {"tool": tool, "skills": list(skills)}
         super().__init__("context.tool_not_loaded", message, details=details)

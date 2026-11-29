@@ -467,7 +467,7 @@ describe("release review round 2", () => {
 
   it("never points the model at a skill only code can load", async () => {
     const s = (await reg()).session();
-    expect((await s.call("export_all", {})).content).toBe("export_all cannot be used in this session.");
+    expect((await s.call("export_all", {})).content).toBe("export_all is not available right now.");
   });
 
   it("answers a skill outside the grant exactly like an unknown name", async () => {
@@ -601,5 +601,170 @@ describe("release review round 4", () => {
     const { fakeSkills } = await import("../src/testing/index.js");
     const s = fakeSkills({ a: { description: "A." } }).session();
     expect(() => s.prompt({ messages: [] } as never)).toThrow(/input is the new user message as a string/);
+  });
+});
+
+describe("release review round 5", () => {
+  it("never lets a restored called list switch a trigger off", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        a: { description: "A.", tools: ["t_a"] },
+        policy: { description: "Policy.", loading: "trigger", triggers: [{ tool_called: "t_a" }] },
+      },
+      { tools: [fakeTool("t_a")] },
+    );
+    const s = reg.session({ state: { v: 1, loaded: [], called: ["t_a"] } });
+    expect(s.loadedNames).toEqual([]);
+    s.load("a");
+    await s.call("t_a", {});
+    expect(s.loadedNames).toEqual(["a", "policy"]);
+  });
+
+  it("lints triggers on a skill that is not loading: trigger as an error", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      { p: { description: "P.", triggers: [{ tool_called: "t_a" }] }, a: { description: "A.", tools: ["t_a"] } },
+      { tools: [fakeTool("t_a")] },
+    );
+    const issues = reg.lint().filter((i) => i.code === "context.triggers_ignored");
+    expect(issues.map((i) => [i.skill, i.severity])).toEqual([["p", "error"]]);
+  });
+
+  it("refuses a listed resource that is not UTF-8 text", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const { loadSkills } = await import("../src/index.js");
+    const root = mkdtempSync(join(tmpdir(), "ctx-bin-"));
+    try {
+      mkdirSync(join(root, "img", "assets"), { recursive: true });
+      writeFileSync(join(root, "img", "SKILL.md"), "---\nname: img\ndescription: Img.\n---\nSee assets/logo.png.\n");
+      writeFileSync(join(root, "img", "assets", "logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00]));
+      const reg = await loadSkills(root);
+      const path = reg.get("img").resources.find((r) => r.endsWith("logo.png")) as string;
+      await expect(reg.readResource("img", path)).rejects.toThrow(/is not UTF-8 text/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("release review round 6", () => {
+  it("lets a router pick a router skill, but never the model", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        carriers: { description: "Carriers and tracking for shipments.", tools: ["track"], loading: "router" },
+        docs: { description: "Help articles." },
+      },
+      { tools: [fakeTool("track")], router: "keyword" },
+    );
+    const s = reg.session();
+    expect((await s.call("load_skill", { name: "carriers" })).content).toMatch(/cannot be loaded|No skill named/);
+    expect(s.has("carriers")).toBe(false);
+    s.prompt("Where are my shipments and tracking?");
+    expect(s.has("carriers")).toBe(true);
+  });
+});
+
+describe("release review round 8", () => {
+  it("fires a tool_called trigger only when the result matches, on any later qualifying call", async () => {
+    const { fakeSkills } = await import("../src/testing/index.js");
+    let verified = false;
+    const reg = fakeSkills(
+      {
+        lookup: { description: "Look up.", tools: ["verify_identity"] },
+        "admin-refunds": {
+          description: "Big refunds.",
+          tools: ["big_refund"],
+          loading: "trigger",
+          triggers: [{ tool_called: "verify_identity", result: { verified: true } }],
+        },
+      },
+      {
+        tools: [
+          { name: "verify_identity", input_schema: { type: "object" }, execute: async () => ({ verified }) },
+          { name: "big_refund", input_schema: { type: "object" }, execute: async () => "refunded" },
+        ],
+      },
+    );
+    const s = reg.session();
+    s.load("lookup");
+    await s.call("verify_identity", {});
+    expect(s.has("admin-refunds")).toBe(false);
+    verified = true;
+    await s.call("verify_identity", {});
+    expect(s.has("admin-refunds")).toBe(true);
+  });
+
+  it("lints a skill that requires a trigger or router skill", async () => {
+    const { fakeSkills } = await import("../src/testing/index.js");
+    const reg = fakeSkills({
+      gate: { description: "G.", loading: "trigger", triggers: [{ input: { contains: "x" } }] },
+      helper: { description: "H.", requires: ["gate"] },
+    });
+    expect(
+      reg
+        .lint()
+        .filter((i) => i.code === "context.requires_gated")
+        .map((i) => i.skill),
+    ).toEqual(["helper"]);
+  });
+});
+
+describe("release review round 9", () => {
+  it("never lets a model load evict a trigger load", async () => {
+    const { fakeSkills, wordCounter } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        policy: {
+          description: "P.",
+          body: "w ".repeat(20),
+          loading: "trigger",
+          triggers: [{ input: { contains: "x" } }],
+        },
+        big1: { description: "B1.", body: "w ".repeat(20) },
+        big2: { description: "B2.", body: "w ".repeat(20) },
+      },
+      { counter: wordCounter(), budget: 90 },
+    );
+    const s = reg.session();
+    s.prompt("x");
+    expect(s.has("policy")).toBe(true);
+    await s.call("load_skill", { name: "big1" });
+    await s.call("load_skill", { name: "big2" });
+    expect(s.has("policy")).toBe(true);
+  });
+
+  it("checks trigger and router entries in LangGraph graph state as model loads", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const { skillsSession } = await import("../src/langgraph/index.js");
+    const reg = fakeSkills(
+      {
+        gated: { description: "G.", tools: ["wire_money"], loading: "trigger", triggers: [{ tool_called: "verify" }] },
+        lookup: { description: "L.", tools: ["verify"] },
+      },
+      { tools: [fakeTool("wire_money"), fakeTool("verify")] },
+    );
+    const forged = { v: 1, loaded: [{ name: "gated", hash: "sha256:x", via: "trigger" }] };
+    const s = skillsSession(reg, { messages: [], _skills: forged } as never);
+    expect(s.has("gated")).toBe(false);
+    expect(s.isBound("wire_money")).toBe(false);
+  });
+
+  it("lints a tool_called trigger on an unknown tool, and a trigger that gates nothing", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        dead: { description: "D.", loading: "trigger", triggers: [{ tool_called: "load_skill" }] },
+        leaky: { description: "L.", loading: "trigger", triggers: [{ tool_called: "t" }], tools: ["shared"] },
+        open: { description: "O.", tools: ["t", "shared"] },
+      },
+      { tools: [fakeTool("t"), fakeTool("shared")] },
+    );
+    const codes = reg.lint().map((i) => `${i.skill}:${i.code}`);
+    expect(codes).toContain("dead:context.trigger_tool_unknown");
+    expect(codes).toContain("leaky:context.trigger_gate_open");
   });
 });

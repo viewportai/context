@@ -270,7 +270,7 @@ export const SCHEMAS = {
       "trigger": {
         "type": "object",
         "minProperties": 1,
-        "maxProperties": 1,
+        "maxProperties": 2,
         "additionalProperties": false,
         "properties": {
           "input": {
@@ -280,7 +280,11 @@ export const SCHEMAS = {
           "tool_called": {
             "type": "string",
             "minLength": 1,
-            "description": "Fires after the named tool was called in this session."
+            "description": "Fires after a call to the named tool succeeds in this session (it returned and did not throw)."
+          },
+          "result": {
+            "$ref": "https://getviewport.com/schemas/matcher/v1.json",
+            "description": "With tool_called: fires only when the tool's return value matches. Use it when the tool reports failure as a value (for example { verified: false })."
           }
         }
       }

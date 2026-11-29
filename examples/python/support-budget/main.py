@@ -47,7 +47,7 @@ async def main() -> None:
     # By default a load that does not fit unloads older model, router and trigger loads, lowest priority first.
     await session.call("load_skill", name="docs")
     loaded = await session.call("load_skill", name="refunds")
-    print(loaded.load.evicted if loaded.load else None)  # ['docs']: its tools unbind on the next step
+    print(loaded.load.evicted if loaded.load else None)  # ['docs']: its tools unbind at once
     session.prompt()  # the model's next step
     print(session.prompt().tool_names)  # ['load_skill', 'lookup_order', 'issue_refund']
     # endregion

@@ -119,11 +119,13 @@ cd context && make setup && make build
 ```
 
 Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.18 or
-later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). Node 22.18 is the build tool's floor; the
-package itself runs on Node 22. The repositories are private for now, so this
+later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or
+later; the package itself runs on Node 22. The repositories are private for now, so this
 needs access to `viewportai/core` and `viewportai/context`.
 
-pnpm may print "Ignored build scripts: esbuild"; that is expected and needs no action.
+Node 25 and later ship without corepack: run `npm install -g corepack` first, or install pnpm 10 and use `pnpm` in
+place of `corepack pnpm` (`make` falls back to `pnpm` on its own). pnpm may print "Ignored build scripts: esbuild";
+that is expected and needs no action.
 
 Once published, the packages are `@viewportai/context` on npm and `viewport-context` on PyPI.
 
@@ -137,7 +139,7 @@ cd examples/python/quickstart && uv run --project ../../../python --all-extras p
 make examples   # all 20 examples, both languages
 ```
 
-Node prints an `ExperimentalWarning` about type stripping; that is expected. To run any example linked below on its
+Node releases before 22.18 print an `ExperimentalWarning` about type stripping; that is expected. To run any example linked below on its
 own, cd into its folder and run the TypeScript or Python quickstart command above.
 
 The TypeScript quickstart, run as is: `lookup_order` is refused in the step its skill loads, then runs in the next one.
@@ -147,7 +149,7 @@ The TypeScript quickstart, run as is: `lookup_order` is refused in the step its 
 The CLI shows the same thing for any skills folder: per-skill token costs, and what a request carries before and after
 a skill loads (estimated counts).
 
-![A terminal runs viewport-context inspect on the quickstart skills, printing each skill's catalog, instruction and tool token costs and the tools it binds. Then viewport-context prompt shows a first request with only load_skill at 460 tokens, and the same request after loading refunds with lookup_order and issue_refund bound and the refunds instructions added, at 591 tokens.](docs/assets/context-cli.gif)
+![A terminal runs viewport-context inspect on the quickstart skills, printing each skill's catalog, instruction and tool token costs and the tools it binds. Then viewport-context prompt shows a request for a user message with only load_skill at 460 tokens, and a request after loading refunds, with lookup_order and issue_refund bound and the refunds instructions added, at 591 tokens.](docs/assets/context-cli.gif)
 
 Then open `examples/ts/quickstart/skills/` and add a skill folder, or point `loadSkills` / `load_skills` at your own.
 

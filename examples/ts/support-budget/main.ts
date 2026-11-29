@@ -40,7 +40,7 @@ assert.ok(prompt.system.includes("[truncated"));
 // By default a load that does not fit unloads older model, router and trigger loads, lowest priority first.
 await session.call("load_skill", { name: "docs" });
 const loaded = await session.call("load_skill", { name: "refunds" });
-console.log(loaded.load?.evicted); // ["docs"]: its tools unbind on the next step
+console.log(loaded.load?.evicted); // ["docs"]: its tools unbind at once
 session.prompt(); // the model's next step
 console.log(session.prompt().toolNames); // ["load_skill", "lookup_order", "issue_refund"]
 // #endregion

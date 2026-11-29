@@ -10,9 +10,9 @@
 Loaded skills live in the private graph state key ``_skills`` (a ``SessionState``), kept out of the agent's input and
 output, so they survive checkpoints per ``thread_id`` and the agent's input cannot set them. Graph state can still be
 written from outside (``update_state``, a server's thread state endpoint), so every entry read back is checked against
-the grant, and code loads (``via: manual``) are checked as model loads: load ``manual`` skills from your own code each
-turn. The per-conversation ``Session`` is rebuilt from that key and the messages on every model and tool call. Needs
-``pip install viewport-context[langgraph]``.
+the grant, and code, trigger and router loads are checked as model loads: load ``manual`` skills from your own code
+each turn. The per-conversation ``Session`` is rebuilt from that key and the messages on every model and tool call.
+Needs ``pip install viewport-context[langgraph]``.
 """
 
 from __future__ import annotations
@@ -148,10 +148,11 @@ def _session_from(registry: SkillRegistry, state: Mapping[str, Any], key: str) -
 
 
 def _as_model_loads(saved: Mapping[str, Any]) -> SessionState:
-    """Graph state can be written from outside the graph, so code loads (``via: manual``) read back from it are
-    checked as model loads: only skills the model may load are restored."""
+    """Graph state can be written from outside the graph, so code, trigger and router loads read back from it are
+    checked as model loads: only skills the model may load are restored, and a forged entry cannot open a gate. Input
+    triggers replay from the messages and the router runs again on each turn's input."""
     loaded = [
-        {**entry, "via": "model"} if entry.get("via") == "manual" else dict(entry)
+        {**entry, "via": "model"} if entry.get("via") in ("manual", "trigger", "router") else dict(entry)
         for entry in (as_map(e) or {} for e in as_list(saved.get("loaded")) or [])
     ]
     return cast("SessionState", {**saved, "loaded": loaded})

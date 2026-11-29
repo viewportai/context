@@ -130,6 +130,8 @@ interface Plan {
   readonly staticSet: ReadonlySet<string>;
   readonly loadable: readonly Skill[];
   readonly loadableSet: ReadonlySet<string>;
+  /** Skills a router may pick: `router` and `model` skills inside the grant, with loadable dependencies. */
+  readonly routable: readonly Skill[];
   readonly searchMode: boolean;
   readonly builtins: readonly BuiltinSchema[];
   /** Catalog section text at full detail; undefined when there is no catalog section. */
@@ -246,7 +248,7 @@ export class Session {
    */
   refusal(tool: string): string | undefined {
     if (!this.#toolIndex().byName.has(tool) || !this.registry.tools.has(tool)) return undefined;
-    if (!this.isBound(tool)) return new ToolNotLoaded(tool, this.#grantedOwners(tool)).message;
+    if (!this.isBound(tool)) return this.#notLoaded(tool).message;
     const loadedNow = this.#pending.get(tool);
     return loadedNow === undefined ? undefined : new ToolNotLoaded(tool, [], { nextStep: loadedNow }).message;
   }
@@ -459,13 +461,13 @@ export class Session {
     const guarded: Tool = {
       ...tool,
       execute: async (args: unknown, ctx?: ToolContext) => {
-        if (!this.isBound(tool.name)) throw new ToolNotLoaded(tool.name, this.#grantedOwners(tool.name));
+        if (!this.isBound(tool.name)) throw this.#notLoaded(tool.name);
         const loadedNow = this.#pending.get(tool.name);
         if (loadedNow !== undefined) {
           throw new ToolNotLoaded(tool.name, this.#grantedOwners(tool.name), { nextStep: loadedNow });
         }
         const result = await tool.execute(args, ctx);
-        this.#recordCall(tool.name, true);
+        this.#recordCall(tool.name, result, true);
         return result;
       },
     };
@@ -474,8 +476,10 @@ export class Session {
   };
 
   /**
-   * Replay load_skill calls (and bound tool calls, for `tool_called` triggers) found in a conversation that this
-   * session has not seen yet, in order, through the same decisions as live calls. Idempotent by tool-call id.
+   * Replay the explicit loads in a conversation that this session has not seen yet, in order: the model's answered
+   * `load_skill` calls, and input triggers over past user messages. Tool calls in the history are never replayed:
+   * `tool_called` triggers fire only from calls this session ran and saw succeed (keep them across rebuilds with
+   * `session.state`), so a failed, refused or forged call in a history cannot open one. Idempotent by tool-call id.
    * Emits no events: they were emitted when the calls happened. Accepts Anthropic, OpenAI (Chat and Responses),
    * AI SDK, LangChain and Pydantic AI message shapes.
    */
@@ -490,14 +494,15 @@ export class Session {
         if (this.#replayed.has(call.id)) continue;
         this.#replayed.add(call.id);
       }
-      if (call.name === this.options.toolName) {
-        // A load the model never saw the result of (an aborted step) did not happen.
-        const name = call.args.name;
-        if (answered && typeof name === "string" && this.#plan.loadableSet.has(name))
-          this.#load(name, "model", "transcript", false);
-      } else if (this.registry.tools.has(call.name) && this.isBound(call.name)) {
-        this.#recordCall(call.name, false);
-      }
+      // A load the model never saw the result of (an aborted step) did not happen.
+      const name = call.args.name;
+      if (
+        call.name === this.options.toolName &&
+        answered &&
+        typeof name === "string" &&
+        this.#plan.loadableSet.has(name)
+      )
+        this.#load(name, "model", "transcript", false);
     }
     return this;
   }
@@ -610,11 +615,13 @@ export class Session {
         this.#sent.push(this.#entry(this.registry.get(e.name), "model", "transcript", 0, e.hash));
     }
     this.#commit(entries);
+    // `called` is a record, never a gate: tool_called triggers are judged on each live call (and its result), so a
+    // restored list neither opens a trigger nor keeps one from firing on the next successful call.
   }
 
   /**
-   * Whether a saved entry is consistent with how this session could have loaded it: model and router loads only of
-   * skills the model may load (not `manual`, inside `allow`), trigger loads only of trigger skills. `requires`
+   * Whether a saved entry is consistent with how this session could have loaded it: model loads only of skills the
+   * model may load, router loads only of skills a router may pick, trigger loads only of trigger skills. `requires`
    * entries are re-derived from their dependents, never taken on their own. `manual` (code) loads are the host's
    * call, so state that a client can write must never reach `state=` unchecked (see the LangGraph adapter). Every
    * entry, `manual` included, must be inside `allow` with everything it requires.
@@ -623,8 +630,9 @@ export class Session {
     if (this.#outsideGrant(e.name) !== undefined) return false;
     switch (e.via) {
       case "model":
-      case "router":
         return this.#plan.loadableSet.has(e.name);
+      case "router":
+        return this.#plan.routable.some((s) => s.name === e.name);
       case "trigger":
         return this.#plan.triggerSkills.some((t) => t.name === e.name);
       case "manual":
@@ -632,6 +640,16 @@ export class Session {
       default:
         return false;
     }
+  }
+
+  /**
+   * The refusal for a tool that is not bound: name the skills the model may load; with none, say the tool may become
+   * available (a granted trigger, router or code-only skill binds it) or cannot be used in this session.
+   */
+  #notLoaded(tool: string): ToolNotLoaded {
+    const owners = this.#grantedOwners(tool);
+    const later = owners.length === 0 && this.registry.ownersOf(tool).some((s) => this.#plan.granted.has(s));
+    return new ToolNotLoaded(tool, owners, { later });
   }
 
   /** Skills binding `tool` that the model may load: refusals never point the model at a load that would fail. */
@@ -719,7 +737,8 @@ export class Session {
       const protect = new Set([...this.options.required, ...this.registry.closure(name)]);
       const order = kept
         .map((e, i) => ({ e, i }))
-        .filter(({ e }) => EVICTABLE.has(e.via) && !protect.has(e.name))
+        // A model load evicts only other model loads: a trigger or router load is policy the model must not strip.
+        .filter(({ e }) => EVICTABLE.has(e.via) && (via !== "model" || e.via === "model") && !protect.has(e.name))
         .sort((a, b) => this.registry.get(a.e.name).priority - this.registry.get(b.e.name).priority || a.i - b.i)
         .map(({ e }) => e.name);
       while (over) {
@@ -868,7 +887,7 @@ export class Session {
       } else {
         const blocker = this.registry
           .closure(name)
-          .find((n) => n !== name && !plan.staticSet.has(n) && !modelMayLoad(this.registry.get(n), this.options));
+          .find((n) => n !== name && !plan.staticSet.has(n) && !dependencyMayLoad(this.registry.get(n), this.options));
         message = blocker
           ? `${name} requires ${blocker}, which cannot be loaded in this session.`
           : `${name} cannot be loaded in this session.`;
@@ -916,13 +935,22 @@ export class Session {
     }
   }
 
-  #recordCall(name: string, emitEvents: boolean): void {
-    if (this.#called.has(name)) return;
+  /**
+   * A live call to `name` returned `value` without throwing: fire the tool_called triggers of trigger skills not
+   * loaded now whose `result` matcher (if any) accepts the value. Judged on every call, so a failed attempt does not
+   * use the trigger up and an evicted policy skill comes back on the next qualifying call.
+   */
+  #recordCall(name: string, value: unknown, emitEvents: boolean): void {
     this.#called.add(name);
     for (const s of this.#plan.triggerSkills) {
       if (this.has(s.name)) continue;
-      if (s.triggers.some((t) => "tool_called" in t && t.tool_called === name))
-        this.#load(s.name, "trigger", "session", emitEvents);
+      if (
+        resultMatchersOf(s).some((t) => t.tool === name && (t.result === undefined || t.result.match(value).passed))
+      ) {
+        const r = this.#load(s.name, "trigger", "session", emitEvents);
+        // Mid-step, like a model load: calls the model wrote before the gate opened wait for the next step.
+        for (const t of r.status === "loaded" ? r.tools : []) if (!this.#pending.has(t)) this.#pending.set(t, s.name);
+      }
     }
   }
 
@@ -937,9 +965,7 @@ export class Session {
     }
     const router = this.options.router;
     if (!router) return undefined;
-    const candidates = this.#plan.loadable.filter(
-      (s) => !this.has(s.name) && (s.loading === "router" || s.loading === "model"),
-    );
+    const candidates = this.#plan.routable.filter((s) => !this.has(s.name));
     const allowed = new Set(candidates.map((s) => s.name));
     const apply = (names: readonly string[]) => {
       for (const n of names) if (allowed.has(n) && !this.has(n)) this.#load(n, "router", "session", true);
@@ -999,9 +1025,21 @@ function recordedOnce(tool: Tool): Tool {
   return r;
 }
 
-/** A model may ask for a skill that is not manual and is inside `allow` when set (code loads check `allow` too). */
+/**
+ * The model may load only `loading: model` skills inside `allow`: a `router` or `trigger` skill is a gate the model
+ * cannot open by naming it. Code loads check `allow` on their own.
+ */
 function modelMayLoad(s: Skill, o: ResolvedOptions): boolean {
-  return s.loading !== "manual" && (o.allow === undefined || o.allow.includes(s.name));
+  return s.loading === "model" && (o.allow === undefined || o.allow.includes(s.name));
+}
+
+/**
+ * A dependency loads through the skill that requires it, so it must be a skill the model could load itself: a
+ * `model` skill inside `allow` (static skills are already loaded). A `router`, `trigger` or `manual` dependency would
+ * let a model load open a gate.
+ */
+function dependencyMayLoad(s: Skill, o: ResolvedOptions): boolean {
+  return s.loading === "model" && (o.allow === undefined || o.allow.includes(s.name));
 }
 
 /** @internal The state-independent plan for a registry's sessions. */
@@ -1037,10 +1075,17 @@ function planFor(registry: SkillRegistry): Plan {
       });
     }
   }
-  const loadable = [...registry].filter(
+  // The model loads only `loading: model` skills; a router picks `router` and `model` skills; triggers fire only
+  // their own skills. Dependencies load through the skill that requires them, so they must be granted `model` skills.
+  const depsOk = (s: Skill) =>
+    registry.closure(s.name).every((n) => n === s.name || staticSet.has(n) || dependencyMayLoad(registry.get(n), o));
+  const loadable = [...registry].filter((s) => !staticSet.has(s.name) && modelMayLoad(s, o) && depsOk(s));
+  const routable = [...registry].filter(
     (s) =>
       !staticSet.has(s.name) &&
-      registry.closure(s.name).every((n) => staticSet.has(n) || modelMayLoad(registry.get(n), o)),
+      (s.loading === "router" || s.loading === "model") &&
+      (o.allow === undefined || o.allow.includes(s.name)) &&
+      depsOk(s),
   );
   const searchMode = loadable.length > o.catalogLimit;
   const builtins: BuiltinSchema[] = [];
@@ -1073,6 +1118,7 @@ function planFor(registry: SkillRegistry): Plan {
     staticSet,
     loadable,
     loadableSet: new Set(loadable.map((s) => s.name)),
+    routable,
     searchMode,
     builtins,
     catalog,
@@ -1110,6 +1156,28 @@ function matchersOf(s: Skill): CompiledMatcher[] {
       "input" in t ? [compileMatcher(t.input as never, { at: `triggers[${i}].input` })] : [],
     );
     MATCHERS.set(s, m);
+  }
+  return m;
+}
+
+const RESULT_MATCHERS = new WeakMap<Skill, { tool: string; result: CompiledMatcher | undefined }[]>();
+
+/** A skill's tool_called triggers, with their `result` matchers compiled once. */
+function resultMatchersOf(s: Skill): { tool: string; result: CompiledMatcher | undefined }[] {
+  let m = RESULT_MATCHERS.get(s);
+  if (!m) {
+    m = s.triggers.flatMap((t, i) =>
+      "tool_called" in t
+        ? [
+            {
+              tool: t.tool_called,
+              result:
+                t.result === undefined ? undefined : compileMatcher(t.result as never, { at: `triggers[${i}].result` }),
+            },
+          ]
+        : [],
+    );
+    RESULT_MATCHERS.set(s, m);
   }
   return m;
 }

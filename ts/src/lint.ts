@@ -75,6 +75,46 @@ export function lintRegistry(registry: SkillRegistry, options: LintOptions = {})
         );
       }
     }
+    if (s.loading === "model" || s.loading === "router") {
+      const gated = registry
+        .closure(s.name)
+        .filter((n) => n !== s.name && ["trigger", "router"].includes(registry.get(n).loading));
+      if (gated.length > 0) {
+        at(
+          "requires",
+          "context.requires_gated",
+          `Skill "${s.name}" requires ${gated.join(", ")}, which only a trigger or router may load, so it can never load this way.`,
+        );
+      }
+    }
+    if (s.triggers.length > 0 && s.loading !== "trigger") {
+      at(
+        "triggers",
+        "context.triggers_ignored",
+        `Skill "${s.name}" has triggers but loading is "${s.loading}", so they never fire. Set loading: trigger.`,
+        "error",
+      );
+    }
+    if (s.loading === "trigger") {
+      for (const t of s.triggers) {
+        if ("tool_called" in t && !registry.tools.has(t.tool_called)) {
+          at(
+            "triggers",
+            "context.trigger_tool_unknown",
+            `Skill "${s.name}" fires on a call to "${t.tool_called}", which is not a registry tool, so it never fires.`,
+            "error",
+          );
+        }
+      }
+      const open = s.tools.filter((t) => registry.ownersOf(t).some((o) => registry.get(o).loading === "model"));
+      if (open.length > 0) {
+        at(
+          "tools",
+          "context.trigger_gate_open",
+          `Skill "${s.name}" is a trigger skill, but ${open.join(", ")} ${open.length > 1 ? "are" : "is"} also bound by a model skill, so the trigger does not gate ${open.length > 1 ? "them" : "it"}.`,
+        );
+      }
+    }
     if (options.portable) {
       for (const key of s.frontmatter_keys) {
         if (!(SPEC_KEYS as readonly string[]).includes(key)) {

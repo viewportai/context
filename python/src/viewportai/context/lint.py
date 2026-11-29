@@ -96,6 +96,46 @@ def lint_registry(registry: SkillRegistry, *, portable: bool = False) -> list[Li
                     f'Skill "{s.name}" requires manual skill{"s" if len(manual) > 1 else ""} {", ".join(manual)}, '
                     "so the model can never load it.",
                 )
+        if s.loading in ("model", "router"):
+            gated = [
+                n for n in registry.closure(s.name) if n != s.name and registry.get(n).loading in ("trigger", "router")
+            ]
+            if gated:
+                at(
+                    "requires",
+                    "context.requires_gated",
+                    f'Skill "{s.name}" requires {", ".join(gated)}, which only a trigger or router may load, so it can '
+                    "never load this way.",
+                )
+        if s.triggers and s.loading != "trigger":
+            at(
+                "triggers",
+                "context.triggers_ignored",
+                f'Skill "{s.name}" has triggers but loading is "{s.loading}", so they never fire. '
+                "Set loading: trigger.",
+                "error",
+            )
+        if s.loading == "trigger":
+            for t in s.triggers:
+                tool = t.get("tool_called")
+                if isinstance(tool, str) and tool not in registry.tools:
+                    at(
+                        "triggers",
+                        "context.trigger_tool_unknown",
+                        f'Skill "{s.name}" fires on a call to "{tool}", which is not a registry tool, so it never '
+                        "fires.",
+                        "error",
+                    )
+            gate_open = [t for t in s.tools if any(registry.get(o).loading == "model" for o in registry.owners_of(t))]
+            if gate_open:
+                are = "are" if len(gate_open) > 1 else "is"
+                them = "them" if len(gate_open) > 1 else "it"
+                at(
+                    "tools",
+                    "context.trigger_gate_open",
+                    f'Skill "{s.name}" is a trigger skill, but {", ".join(gate_open)} {are} also bound by a model '
+                    f"skill, so the trigger does not gate {them}.",
+                )
         if portable:
             for key in s.frontmatter_keys:
                 if key not in SPEC_KEYS:

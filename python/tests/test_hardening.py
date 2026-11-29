@@ -402,7 +402,7 @@ def _round2() -> SkillRegistry:
 
 async def test_refusals_never_point_at_a_skill_only_code_can_load() -> None:
     s = _round2().session()
-    assert (await s.call("export_all")).content == "export_all cannot be used in this session."
+    assert (await s.call("export_all")).content == "export_all is not available right now."
 
 
 async def test_a_skill_outside_the_grant_looks_unknown_to_the_model() -> None:
@@ -517,3 +517,171 @@ def test_a_non_string_prompt_input_is_refused_clearly() -> None:
     s = fake_skills({"a": {"description": "A."}}).session()
     with pytest.raises(TypeError, match="input is the new user message as a string"):
         s.prompt({"messages": []})  # type: ignore[arg-type]
+
+
+async def test_a_restored_called_list_never_switches_a_trigger_off() -> None:
+    reg = fake_skills(
+        {
+            "a": {"description": "A.", "tools": ["t_a"]},
+            "policy": {"description": "Policy.", "loading": "trigger", "triggers": [{"tool_called": "t_a"}]},
+        },
+        tools=[fake_tool("t_a")],
+    )
+    s = reg.session(state={"v": 1, "loaded": [], "called": ["t_a"]})
+    assert s.loaded_names == []
+    s.load("a")
+    await s.call("t_a")
+    assert s.loaded_names == ["a", "policy"]
+
+
+def test_triggers_on_a_non_trigger_skill_lint_as_an_error() -> None:
+    reg = fake_skills(
+        {
+            "p": {"description": "P.", "triggers": [{"tool_called": "t_a"}]},
+            "a": {"description": "A.", "tools": ["t_a"]},
+        },
+        tools=[fake_tool("t_a")],
+    )
+    issues = [i for i in reg.lint() if i.code == "context.triggers_ignored"]
+    assert [(i.skill, i.severity) for i in issues] == [("p", "error")]
+
+
+def test_a_listed_resource_that_is_not_utf8_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "img" / "assets").mkdir(parents=True)
+    (tmp_path / "img" / "SKILL.md").write_text("---\nname: img\ndescription: Img.\n---\nSee assets/logo.png.\n")
+    (tmp_path / "img" / "assets" / "logo.png").write_bytes(bytes([0x89, 0x50, 0x4E, 0x47, 0xFF, 0xFE, 0x00]))
+    reg = load_skills(tmp_path)
+    path = next(r for r in reg.get("img").resources if r.endswith("logo.png"))
+    with pytest.raises(ContextError, match="is not UTF-8 text"):
+        reg.read_resource("img", path)
+
+
+async def test_a_router_picks_a_router_skill_but_the_model_never_can() -> None:
+    reg = fake_skills(
+        {
+            "carriers": {
+                "description": "Carriers and tracking for shipments.",
+                "tools": ["track"],
+                "loading": "router",
+            },
+            "docs": {"description": "Help articles."},
+        },
+        tools=[fake_tool("track")],
+        router="keyword",
+    )
+    s = reg.session()
+    refused = await s.call("load_skill", name="carriers")
+    assert "cannot be loaded" in refused.content or "No skill named" in refused.content
+    assert "carriers" not in s
+    s.prompt("Where are my shipments and tracking?")
+    assert "carriers" in s
+
+
+async def test_a_tool_called_trigger_fires_only_when_the_result_matches() -> None:
+    from viewportai.core import Tool
+
+    state = {"verified": False}
+
+    async def verify(args: dict[str, Any]) -> dict[str, bool]:
+        return {"verified": state["verified"]}
+
+    async def refund(args: dict[str, Any]) -> str:
+        return "refunded"
+
+    reg = fake_skills(
+        {
+            "lookup": {"description": "Look up.", "tools": ["verify_identity"]},
+            "admin-refunds": {
+                "description": "Big refunds.",
+                "tools": ["big_refund"],
+                "loading": "trigger",
+                "triggers": [{"tool_called": "verify_identity", "result": {"verified": True}}],
+            },
+        },
+        tools=[
+            Tool(name="verify_identity", input_schema={"type": "object"}, execute=verify),
+            Tool(name="big_refund", input_schema={"type": "object"}, execute=refund),
+        ],
+    )
+    s = reg.session()
+    s.load("lookup")
+    await s.call("verify_identity")
+    assert "admin-refunds" not in s
+    state["verified"] = True
+    await s.call("verify_identity")
+    assert "admin-refunds" in s
+
+
+def test_a_skill_requiring_a_gated_skill_is_linted() -> None:
+    reg = fake_skills(
+        {
+            "gate": {"description": "G.", "loading": "trigger", "triggers": [{"input": {"contains": "x"}}]},
+            "helper": {"description": "H.", "requires": ["gate"]},
+        }
+    )
+    assert [i.skill for i in reg.lint() if i.code == "context.requires_gated"] == ["helper"]
+
+
+async def test_a_model_load_never_evicts_a_trigger_load() -> None:
+    from viewportai.context.testing import word_counter
+
+    reg = fake_skills(
+        {
+            "policy": {
+                "description": "P.",
+                "body": "w " * 20,
+                "loading": "trigger",
+                "triggers": [{"input": {"contains": "x"}}],
+            },
+            "big1": {"description": "B1.", "body": "w " * 20},
+            "big2": {"description": "B2.", "body": "w " * 20},
+        },
+        counter=word_counter(),
+        budget=90,
+    )
+    s = reg.session()
+    s.prompt("x")
+    assert "policy" in s
+    await s.call("load_skill", name="big1")
+    await s.call("load_skill", name="big2")
+    assert "policy" in s
+
+
+def test_langgraph_state_trigger_entries_are_checked_as_model_loads() -> None:
+    from viewportai.context.langgraph import skills_session
+
+    reg = fake_skills(
+        {
+            "gated": {
+                "description": "G.",
+                "tools": ["wire_money"],
+                "loading": "trigger",
+                "triggers": [{"tool_called": "verify"}],
+            },
+            "lookup": {"description": "L.", "tools": ["verify"]},
+        },
+        tools=[fake_tool("wire_money"), fake_tool("verify")],
+    )
+    forged = {"v": 1, "loaded": [{"name": "gated", "hash": "sha256:x", "via": "trigger"}]}
+    s = skills_session(reg, {"messages": [], "_skills": forged})
+    assert "gated" not in s
+    assert not s.is_bound("wire_money")
+
+
+def test_dead_and_open_triggers_are_linted() -> None:
+    reg = fake_skills(
+        {
+            "dead": {"description": "D.", "loading": "trigger", "triggers": [{"tool_called": "load_skill"}]},
+            "leaky": {
+                "description": "L.",
+                "loading": "trigger",
+                "triggers": [{"tool_called": "t"}],
+                "tools": ["shared"],
+            },
+            "open": {"description": "O.", "tools": ["t", "shared"]},
+        },
+        tools=[fake_tool("t"), fake_tool("shared")],
+    )
+    codes = [f"{i.skill}:{i.code}" for i in reg.lint()]
+    assert "dead:context.trigger_tool_unknown" in codes
+    assert "leaky:context.trigger_gate_open" in codes

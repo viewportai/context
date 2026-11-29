@@ -5,8 +5,11 @@ import { issuesOf, offsetSource, validateDocument } from "./validate.js";
 /** How a skill enters a session. */
 export type Loading = "always" | "model" | "router" | "trigger" | "manual";
 
-/** A condition that loads a skill: a core Matcher on the user input, or a tool having been called. */
-export type Trigger = { readonly input: unknown } | { readonly tool_called: string };
+/**
+ * A condition that loads a skill: a core Matcher on the user input, or a successful call to a tool (it returned and
+ * did not throw), optionally only when its return value matches `result` (a core Matcher).
+ */
+export type Trigger = { readonly input: unknown } | { readonly tool_called: string; readonly result?: unknown };
 
 /**
  * One unit of capability. An immutable value; `hash` pins its content.

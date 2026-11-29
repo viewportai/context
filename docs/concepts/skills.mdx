@@ -22,6 +22,8 @@ requires: [support-voice]
 `name`, `description` and the body are plain [Agent Skills](https://agentskills.io/specification), so the same
 folder works in Claude Code, Codex, Cursor and every other client that reads `SKILL.md`. Folders can also hold
 `references/`, `assets/` and `scripts/`: Viewport lists them as resources and never reads or runs them on its own.
+Every file in the folder except dot files and `node_modules` is listed, so keep secrets out of skill folders; the
+model can read listed files only when you turn on `resources`.
 
 ## Viewport fields
 
@@ -32,7 +34,7 @@ All optional. Keys are snake_case except the inherited `allowed-tools`.
 | `tools` | `[]` | Tool names (wire names, `Tool.name`) bound to this skill: visible and callable only while it is loaded |
 | `requires` | `[]` | Skills loaded first, in dependency order |
 | `loading` | `model` | `always`, `model`, `router`, `trigger` or `manual` (see [Loading](./loading)) |
-| `triggers` | `[]` | `{ input: <matcher> }` or `{ tool_called: <name> }`, for `loading: trigger` |
+| `triggers` | `[]` | `{ input: <matcher> }`, or `{ tool_called: <name>, result?: <matcher> }` (fires after a call returns without throwing, and only if its return value matches `result`), for `loading: trigger` (`lint` errors otherwise) |
 | `priority` | `50` | 0 to 100. Orders eviction; `always` skills default to 90 |
 | `budget` | none | Most tokens the instructions may use. Exceeding it is a load error |
 | `version` | none | Free-form label shown in events. Sessions pin the content hash, not this |

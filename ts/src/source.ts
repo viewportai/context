@@ -122,7 +122,11 @@ export function fromDir(root: string, options: DirOptions = {}): SkillSource {
       if (stat.size > MAX_FILE_BYTES) {
         throw new ContextError("context.resource_too_large", `Resource "${rel}" is larger than 1 MiB.`);
       }
-      return fs.readFile(real, "utf8");
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(await fs.readFile(real));
+      } catch (err) {
+        throw new ContextError("context.resource_not_text", `Resource "${rel}" is not UTF-8 text.`, { cause: err });
+      }
     },
   };
 }

@@ -13,8 +13,10 @@ cd context && make setup && make build
 ```
 
 Context builds against a checkout of core next to it (Node 22.18 or later with corepack, Python 3.11+,
-[uv](https://docs.astral.sh/uv/)). Node 22.18 is the build tool's floor; the package itself runs on Node 22. The repositories are private for now, so this needs access to `viewportai/core` and
-`viewportai/context`.
+[uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or later; the package itself runs on
+Node 22. The repositories are private for now, so this needs access to `viewportai/core` and `viewportai/context`.
+Node 25 and later ship without corepack: run `npm install -g corepack` first, or install pnpm 10 and use `pnpm` in
+place of `corepack pnpm` (`make` falls back to `pnpm` on its own).
 
 Once published, the packages are `viewport-context` on PyPI and `@viewportai/context` on npm.
 
@@ -58,7 +60,7 @@ Run it from the root of the `context` clone, no API key (each line works on its 
 
 ```sh
 (cd examples/python/quickstart && uv run --project ../../../python --all-extras python main.py)
-(cd examples/ts/quickstart && node --experimental-strip-types main.ts)   # Node prints an ExperimentalWarning; expected
+(cd examples/ts/quickstart && node --experimental-strip-types main.ts)   # older Node 22 prints an ExperimentalWarning; expected
 ```
 
 To run the same files outside the clone, point them at your builds: in Python, `uv run --project <path to

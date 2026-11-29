@@ -25,3 +25,34 @@ Security fixes land on the latest minor release.
 In scope: both packages (skill loading and validation, sessions and the binding guard, prompt assembly, adapters, the
 CLI) and the skill spec and conformance vectors in this repository. Out of scope by design: executing skill scripts
 (Viewport Context never runs them; that is the host's job) and the behavior of the agent frameworks it adapts to.
+
+## Known limits
+
+These are known and accepted for 0.1. None lets a skill outside a session's `allow` load or bind its tools.
+
+- **History restores loads, never gates.** A conversation passed as `messages` (or to `sync`) replays the model's
+  answered `load_skill` calls and input triggers over past user messages. A client could forge those, but they give
+  nothing the model could not ask for itself. Tool calls in a history are never replayed, so a forged, failed or
+  refused call cannot fire a `tool_called` trigger: those fire only from calls the live session ran and saw succeed.
+- **Saved state is trusted inside the grant.** Whoever can write a session's saved state (`state=`, LangGraph graph
+  state through `update_state` or a server's thread state endpoint) can load any skill inside the session's `allow`,
+  including a trigger skill before its trigger fires. Keep state on the server. The LangGraph adapter treats graph
+  state as client-writable: code, trigger and router loads read back from it are checked as model loads, so a forged
+  entry cannot load a `manual`, trigger or router skill (input triggers replay from the messages, and the router runs
+  again on each turn's input).
+- **Resource reads check, then read.** `read_skill_resource` resolves the path, checks it stays inside the skill and
+  is a regular file under 1 MiB, then reads it by path. Someone with write access to the skills folder could swap in
+  a symlink between the two steps. Opening once and checking the open file is planned for 0.2.
+- **A plain `tool_called` trigger fires on any call that returns.** A tool that reports failure as a value (for
+  example `{ verified: false }`) still counts as a successful call. When a trigger gates tools, add `result` with a
+  matcher on the return value (`{ tool_called: verify_identity, result: { verified: true } }`), or make the tool throw
+  on failure.
+- **Resources list the whole skill folder.** With `resources` on, every file in a skill folder except dot files and
+  `node_modules` is listed and readable by the model. Keep secrets out of skill folders.
+- **Skill instructions are trusted content.** Catalog descriptions are escaped, but a loaded skill's instructions go
+  into the prompt as written. Review third-party skill folders before loading them, as you would any prompt you ship.
+- **Discovery widens where skills come from.** With `discover: "agents"` in the config, skills are also read from
+  `<cwd>/.agents/skills`, `<cwd>/.claude/skills`, `~/.agents/skills` and `~/.claude/skills`. Without an `allow` list, any skill there can bind registry tools.
+  Set `allow` whenever discovery is on, and do it if your agent can write the working directory.
+- **The config file runs as code.** `loadSkills` imports `viewport.config.*` (and Python reads `pyproject.toml`) from
+  the working directory, even when you pass a skills path. Keep that directory under your control.

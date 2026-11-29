@@ -8,6 +8,25 @@ Both packages (`@viewportai/context` on npm and `viewport-context` on PyPI) are 
 
 First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one spec in two languages.
 
+### Known limits
+
+- Did-you-mean suggestions are case-sensitive (`REFUNDS` gets no hint).
+- An `unload()` from code is lost when a session is rebuilt from `messages` (the model's original load replays).
+- Tools are treated as immutable once registered (counts and recorded wrappers are cached per tool object).
+- Two identical user messages count as one input for triggers and the router (inputs are deduplicated by text).
+- Python reads resource files synchronously, so a read near the 1 MiB cap briefly blocks the event loop.
+- Error links point to `docs.getviewport.com/errors/...`, which is published with the docs site.
+- Prompt-cache stability (`defer_loading` and `tool_reference` blocks) is tested against rendered requests offline,
+  not yet against the live Anthropic API.
+- Python tools are core `Tool(...)` values; there is no `define_tool` helper yet (TypeScript has `defineTool`).
+- `tool_called` triggers are not rebuilt from history. Adapters that rebuild the session from messages on every step
+  (the Vercel AI SDK) therefore keep a `tool_called` trigger load only within the step that ran the tool; use input
+  triggers or a code load there, or keep `session.state`.
+- The Claude Agent SDK adapter enforces the next-step rule by toggling skill servers, so it needs `attach(query)`:
+  without it every skill server stays enabled and the guard alone judges calls. A server toggle that fails is not
+  reported, and a parallel call in the load's own message may race the toggle (not verified against the live SDK).
+- Security-relevant limits are listed in [SECURITY.md](SECURITY.md#known-limits).
+
 ### Added
 
 - A session's `allow` list is a grant on every load path: model, code (`session.load` returns `not_allowed`),
@@ -20,6 +39,18 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
   model loads.
 - Budgets keep counting the instructions of model-loaded skills after eviction or unload (`sent` in state and
   prompts): evicting a model load frees only its tool schemas.
+- Restored `called` lists re-apply `tool_called` triggers; `lint` errors on `triggers` without `loading: trigger`;
+  non-UTF-8 resources are refused.
+- The model loads only `loading: model` skills: `router` and `trigger` skills stay out of the catalog and the
+  `load_skill` enum, so a trigger is a gate the model cannot open by naming it.
+- Replayed history restores only explicit loads (answered `load_skill` calls, input triggers): tool calls in a history
+  never fire `tool_called` triggers, which fire only from calls the live session ran and saw succeed.
+- `tool_called` triggers take an optional `result` matcher on the tool's return value, are judged on every call (a
+  failed attempt does not use them up), and `requires` dependencies of model and router skills must be `model`
+  skills (`lint` warns with `context.requires_gated`).
+- A tool bound by a `tool_called` trigger mid-step waits for the next step; a model load never evicts a trigger or
+  router load; the LangGraph adapter checks trigger and router entries in graph state as model loads; `lint` reports
+  `context.trigger_tool_unknown` and `context.trigger_gate_open`.
 
 - Skills as Agent Skills folders (`SKILL.md`), with Viewport fields (`tools`, `requires`, `loading`, `triggers`,
   `priority`, `budget`) in the frontmatter or an `agents/viewport.yaml` sidecar. Strict validation that reports every

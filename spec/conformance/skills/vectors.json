@@ -821,8 +821,62 @@
     "issues": [
      {
       "path": "triggers[0]",
-      "code": "max_properties",
+      "code": "context.trigger_two_kinds",
       "line": 5
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "id": "trigger-tool-called-with-result",
+   "input": {
+    "skill_md": "---\nname: refunds\ndescription: Refund orders.\nloading: trigger\ntriggers:\n  - tool_called: verify_identity\n    result: { verified: true }\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "skill": {
+     "name": "refunds",
+     "description": "Refund orders.",
+     "instructions": "Do the thing.",
+     "tools": [],
+     "requires": [],
+     "loading": "trigger",
+     "triggers": [
+      {
+       "tool_called": "verify_identity",
+       "result": {
+        "verified": true
+       }
+      }
+     ],
+     "priority": 50,
+     "metadata": {},
+     "resources": [],
+     "scripts": [],
+     "extensions": {},
+     "frontmatter_keys": [
+      "name",
+      "description",
+      "loading",
+      "triggers"
+     ],
+     "hash": "sha256:9410797570b13e9e06d89a1d687c89cacb75c1e527647262c22de802c4f8f7ef"
+    },
+    "issues": [],
+    "warnings": []
+   }
+  },
+  {
+   "id": "trigger-result-without-tool",
+   "input": {
+    "skill_md": "---\nname: refunds\ndescription: Refund orders.\nloading: trigger\ntriggers:\n  - result: { verified: true }\n---\nDo the thing.\n"
+   },
+   "expect": {
+    "issues": [
+     {
+      "path": "triggers[0].result",
+      "code": "context.trigger_result_without_tool",
+      "line": 6
      }
     ],
     "warnings": []

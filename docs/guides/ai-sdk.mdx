@@ -19,6 +19,15 @@ description: Spread withSkills(skills) into generateText, streamText or a ToolLo
 
 One spread serves every user: two concurrent `generateText` calls never share a session.
 
+**Keep history on the server.** The session is rebuilt from the messages you pass, and Context treats them as the
+model's own actions. If a browser posts the whole conversation (the default `useChat` setup), a client can forge
+`load_skill` calls in it: that can load any skill inside `allow` the model could have asked for, never a trigger
+skill.
+Store the conversation server-side, or pass only the new user message and rebuild from your stored copy. Tool calls
+in the history are never replayed, so a `tool_called` trigger fires only in the step that ran the tool and is not
+kept on later steps; use input triggers or code loads with this adapter. See
+[Known limits](https://github.com/viewportai/context/blob/main/SECURITY.md#known-limits).
+
 **Options.** `tools` for AI SDK tools outside the registry (always active), `expose: "deferred"` with
 `@ai-sdk/anthropic` to declare every bindable tool with Anthropic `defer_loading`, and `stateFrom` to read code or
 router loads from `runtimeContext`. `coreTools(record)` converts existing AI SDK tools so skills can bind them while

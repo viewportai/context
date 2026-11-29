@@ -499,7 +499,8 @@ On `load()`, the same budget applies before anything changes. Policy `on_over_bu
   tokens; 180 are free. Unload billing (300 tokens) first."). A load costs the skill's instructions plus the schemas
   of tools it newly binds (3.6 says what is counted).
 - `"evict"`: unload the lowest-priority, least-recently-loaded `model`/`router`/`trigger` skills until it fits; report
-  them in `evicted`. Tools of evicted skills unbind on the next step. A skill the model loaded stays in the
+  them in `evicted`. Tools of evicted skills unbind at once (amended 2026-11-29; a model load evicts only other model
+  loads). A skill the model loaded stays in the
   transcript (we cannot un-send it); eviction frees the tool schemas and the `session` tier, and the budget counts
   what Context will send next.
 
@@ -1128,6 +1129,39 @@ Read from the installed SDKs' type definitions and source, and tested against th
   6.4 always said; unloading a code (`session`-tier) load frees its instructions. Under a pack grant, `extend`'s
   `ambient` option obeys the same reachability rule as tenant skills, and a tool object already in the pack counts
   only through the pack. `prompt()` refuses a non-string input with a clear error.
+- **State cannot silence a trigger.** A restored `called` list re-applies `tool_called` triggers instead of only
+  marking them fired, so writable state (LangGraph) can at most load a granted trigger skill early, never keep a policy
+  skill from loading (`restored-called-never-silences-a-trigger`). `lint` reports `triggers` on a skill that is not
+  `loading: trigger` as an error (`context.triggers_ignored`), and a listed resource that is not UTF-8 text is refused
+  (`context.resource_not_text`) instead of reaching the model as replacement characters.
+- **A router or trigger skill is a gate.** The model loads only `loading: model` skills: the catalog, the
+  `load_skill` enum, replayed `load_skill` calls and refusals cover `model` skills only. A router picks `router` and
+  `model` skills; triggers fire their own skills; dependencies load through the skill that requires them (any skill
+  inside `allow` except a `manual` one). Before this a prompt-injected model could name a trigger skill and get its
+  tools without the trigger firing. Pinned by `model-cannot-open-a-trigger-or-router-gate`. On Node 25 and later,
+  which ship without corepack, `make` falls back to `pnpm` on PATH, and CI runs Node 26.
+- **History restores loads, never gates.** Replay used to count any past call to a bound tool as called, so a
+  failed or same-step-refused call in honest history (or a forged one) fired a `tool_called` trigger on rebuild.
+  Replay now restores only explicit loads: answered `load_skill` calls and input triggers over user messages.
+  `tool_called` triggers fire only from calls the live session ran and saw succeed, and persist through
+  `session.state` (the LangGraph adapter keeps it in `_skills`). A transcript cannot prove a call succeeded (OpenAI
+  formats have no error flag) and a client can write one, so the smaller surface wins over an opt-in trust flag; the
+  cost is that the AI SDK adapter, which rebuilds from messages each step, keeps such a load only within its step.
+  Pinned by `replay-never-opens-a-tool-called-trigger`.
+- **A trigger checks the outcome, not just the call.** Outcomes are values (FOUNDATIONS 4), so a tool that reports
+  `{ verified: false }` returns normally and used to fire its `tool_called` trigger. A trigger can now carry `result`,
+  a core matcher on the return value; triggers are judged on every live call, so a failed attempt does not use one up,
+  and `called` in state is a record only, never re-applied on restore. Dependencies of model and router skills must
+  be `model` skills, so a model load cannot pull in a trigger skill through `requires`. Pinned by
+  `tool-called-trigger-checks-result` and the skills vectors `trigger-tool-called-with-result` and
+  `trigger-result-without-tool`.
+- **Gates hold mid-step and under budget pressure.** A `tool_called` trigger that fires during a step puts its newly
+  bound tools in the pending set, like a model load, so a call the model batched behind the verification waits for
+  the next step (`trigger-opened-mid-step-waits-for-next-step`). A model load evicts only other model loads, never a
+  trigger or router load. The LangGraph adapter checks trigger and router entries in graph state as model loads, so
+  a forged thread state cannot open a gate. A tool bound only by a granted trigger, router or code skill is refused as
+  "not available right now" instead of "cannot be used in this session". `lint` reports a `tool_called` trigger on a
+  tool the registry lacks (an error) and a trigger skill whose tools a model skill also binds (a warning).
 
 ### Known limits
 
@@ -1137,7 +1171,6 @@ Read from the installed SDKs' type definitions and source, and tested against th
   (local write access to the skills folder) could read outside the skill. Opening once and checking the open file is
   planned for v0.2.
 - Did-you-mean suggestions are case-sensitive (`REFUNDS` gets no hint).
-
 - An `unload()` from code is lost when a session is rebuilt from `messages` (the model's original load replays).
 - Tools are treated as immutable once registered (counts and recorded wrappers are cached per tool object).
 - Two identical user messages count as one input for triggers and the router (inputs are deduplicated by text).

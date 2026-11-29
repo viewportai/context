@@ -329,3 +329,45 @@ describe("ai-sdk: expose deferred with @ai-sdk/anthropic", () => {
     ]);
   });
 });
+
+describe("ai-sdk: history never opens a tool_called trigger", () => {
+  const registry = (verify: () => unknown) =>
+    new SkillRegistry(
+      [
+        defineSkill({ name: "lookup", description: "Look up.", instructions: "Look up.", tools: ["verify_identity"] }),
+        defineSkill({
+          name: "admin-refunds",
+          description: "Big refunds.",
+          instructions: "Only after verification.",
+          tools: ["big_refund"],
+          loading: "trigger",
+          triggers: [{ tool_called: "verify_identity" }],
+        }),
+      ],
+      {
+        tools: [
+          { name: "verify_identity", input_schema: { type: "object" }, execute: async () => verify() },
+          { name: "big_refund", input_schema: { type: "object" }, execute: async () => "refunded" },
+        ],
+      },
+    );
+  const offeredAfterVerify = async (reg: SkillRegistry) => {
+    const model = scriptedModel(
+      script(load("lookup"), call("verify_identity", {}), call("big_refund", {}), say("Done.")),
+    );
+    await generateText({ model, prompt: "Refund me", stopWhen: isStepCount(6), ...withSkills(reg) });
+    expect(model.calls.length).toBeGreaterThan(3);
+    return toolNames(model.calls[3]);
+  };
+
+  it("keeps a failed verification from unlocking the gated tool on the next step", async () => {
+    const fail = () => {
+      throw new Error("identity mismatch");
+    };
+    expect(await offeredAfterVerify(registry(fail))).not.toContain("big_refund");
+  });
+
+  it("does not rebuild the trigger from a successful call in history either (v0.1 known limit)", async () => {
+    expect(await offeredAfterVerify(registry(() => "verified"))).not.toContain("big_refund");
+  });
+});

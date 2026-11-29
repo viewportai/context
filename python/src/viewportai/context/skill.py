@@ -40,7 +40,8 @@ Loading = Literal["always", "model", "router", "trigger", "manual"]
 """How a skill enters a session."""
 
 Trigger = Mapping[str, Any]
-"""A condition that loads a skill: ``{"input": <core Matcher>}`` on the user input, or ``{"tool_called": "name"}``."""
+"""A condition that loads a skill: ``{"input": <core Matcher>}`` on the user input, or ``{"tool_called": "name"}``
+(a successful call), optionally with ``"result": <core Matcher>`` on the tool's return value."""
 
 DEFAULT_PRIORITY: Final = 50
 """Priority of a skill that does not set one."""

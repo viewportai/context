@@ -169,7 +169,10 @@ class DirSource:
             raise ContextError("context.resource_unavailable", f'Resource "{rel}" is not a file.')
         if os.path.getsize(real) > MAX_FILE_BYTES:
             raise ContextError("context.resource_too_large", f'Resource "{rel}" is larger than 1 MiB.')
-        return Path(real).read_text(encoding="utf-8", errors="replace")
+        try:
+            return Path(real).read_bytes().decode("utf-8")
+        except UnicodeDecodeError as err:
+            raise ContextError("context.resource_not_text", f'Resource "{rel}" is not UTF-8 text.') from err
 
 
 def from_dir(

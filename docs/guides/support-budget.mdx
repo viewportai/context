@@ -25,9 +25,10 @@ time: a skill's instructions and its tools must agree.
 ## A load that does not fit
 
 Loads are checked before anything changes. By default the lowest-priority, least recently loaded skills that the
-model, a router or a trigger loaded are unloaded to make room, and listed in `evicted`. Their tools unbind on the next
-step; their instructions stay in the transcript (they were already sent), and the budget counts what Context will send
-next. Skills loaded from code are never evicted.
+model, a router or a trigger loaded are unloaded to make room, and listed in `evicted`; a model load evicts only other
+model loads, never a trigger or router load (policy the model must not strip). Their tools unbind at once; the
+instructions of a skill the model loaded stay in the transcript and stay counted, and evicting it frees only its tool
+schemas. Skills loaded from code are never evicted.
 
 <include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/support-budget/main.py#evict</include>
 <include lang="ts" meta='tab="TypeScript"'>../../examples/ts/support-budget/main.ts#evict</include>

@@ -501,17 +501,17 @@ validate21.evaluated = {"props":{"v":true,"registry":true,"loaded":true,"called"
 
 export const context_skill_v1 = validate22;
 const schema33 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/skill/v1.json","title":"SkillFrontmatter","description":"The YAML frontmatter of a SKILL.md file. A strict superset of the Agent Skills specification (agentskills.io/specification): the six spec fields plus optional Viewport fields. Keys documented by Claude Code are accepted and preserved (see claude_code_keys in the loader); any other key is an error.","type":"object","required":["name","description"],"additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$","description":"Lowercase letters, digits and single hyphens. Must equal the skill's directory name."},"description":{"type":"string","minLength":1,"maxLength":1024,"description":"What the skill does and when to use it."},"license":{"type":"string","description":"License name or a reference to a bundled license file."},"compatibility":{"type":"string","minLength":1,"maxLength":500,"description":"Environment requirements."},"metadata":{"type":"object","additionalProperties":{"type":"string"},"description":"Client-specific string properties."},"allowed-tools":{"type":"string","description":"Agent Skills (experimental): space-separated pre-approved tools. Preserved, not enforced by Viewport."},"tools":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/tools"},"requires":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/requires"},"loading":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/loading"},"triggers":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/triggers"},"priority":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/priority"},"budget":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/budget"},"version":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/version"}}};
-const schema37 = {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":128},"description":"Names of tools bound to this skill: visible and callable only while the skill is loaded."};
-const schema38 = {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},"description":"Skills loaded first, in this order."};
-const schema39 = {"enum":["always","model","router","trigger","manual"],"description":"How the skill enters a session. Default model."};
-const schema41 = {"type":"integer","minimum":0,"maximum":100,"description":"Eviction and truncation order for skills that are not required. Default 50."};
-const schema42 = {"type":"integer","minimum":1,"description":"Maximum tokens for the instructions. Exceeding it is a load error."};
-const schema43 = {"type":"string","minLength":1,"description":"Free-form version label shown in events. Sessions pin the content hash."};
+const schema38 = {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":128},"description":"Names of tools bound to this skill: visible and callable only while the skill is loaded."};
+const schema39 = {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},"description":"Skills loaded first, in this order."};
+const schema40 = {"enum":["always","model","router","trigger","manual"],"description":"How the skill enters a session. Default model."};
+const schema42 = {"type":"integer","minimum":0,"maximum":100,"description":"Eviction and truncation order for skills that are not required. Default 50."};
+const schema43 = {"type":"integer","minimum":1,"description":"Maximum tokens for the instructions. Exceeding it is a load error."};
+const schema44 = {"type":"string","minLength":1,"description":"Free-form version label shown in events. Sessions pin the content hash."};
 const func1 = Object.prototype.hasOwnProperty;
 const func2 = require("ajv/dist/runtime/ucs2length").default;
 const pattern4 = new RegExp("^[a-z0-9]+(-[a-z0-9]+)*$", "u");
-const schema40 = {"type":"array","items":{"$ref":"#/$defs/trigger"},"description":"Conditions that load the skill (loading: trigger), also used as router hints."};
-const schema35 = {"type":"object","minProperties":1,"maxProperties":1,"additionalProperties":false,"properties":{"input":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"Matcher evaluated against the user input text."},"tool_called":{"type":"string","minLength":1,"description":"Fires after the named tool was called in this session."}}};
+const schema41 = {"type":"array","items":{"$ref":"#/$defs/trigger"},"description":"Conditions that load the skill (loading: trigger), also used as router hints."};
+const schema35 = {"type":"object","minProperties":1,"maxProperties":2,"additionalProperties":false,"properties":{"input":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"Matcher evaluated against the user input text."},"tool_called":{"type":"string","minLength":1,"description":"Fires after a call to the named tool succeeds in this session (it returned and did not throw)."},"result":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"With tool_called: fires only when the tool's return value matches. Use it when the tool reports failure as a value (for example { verified: false })."}}};
 const schema36 = {"$id":"https://getviewport.com/schemas/matcher/v1.json"};
 
 function validate24(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
@@ -525,8 +525,8 @@ if(evaluated0.dynamicItems){
 evaluated0.items = undefined;
 }
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(Object.keys(data).length > 1){
-const err0 = {instancePath,schemaPath:"#/maxProperties",keyword:"maxProperties",params:{limit: 1},message:"must NOT have more than 1 properties"};
+if(Object.keys(data).length > 2){
+const err0 = {instancePath,schemaPath:"#/maxProperties",keyword:"maxProperties",params:{limit: 2},message:"must NOT have more than 2 properties"};
 if(vErrors === null){
 vErrors = [err0];
 }
@@ -546,7 +546,7 @@ vErrors.push(err1);
 errors++;
 }
 for(const key0 in data){
-if(!((key0 === "input") || (key0 === "tool_called"))){
+if(!(((key0 === "input") || (key0 === "tool_called")) || (key0 === "result"))){
 const err2 = {instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err2];
@@ -1007,7 +1007,7 @@ errors++;
 if(data.loading !== undefined){
 let data11 = data.loading;
 if(!(((((data11 === "always") || (data11 === "model")) || (data11 === "router")) || (data11 === "trigger")) || (data11 === "manual"))){
-const err28 = {instancePath:instancePath+"/loading",schemaPath:"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/loading/enum",keyword:"enum",params:{allowedValues: schema39.enum},message:"must be equal to one of the allowed values"};
+const err28 = {instancePath:instancePath+"/loading",schemaPath:"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/loading/enum",keyword:"enum",params:{allowedValues: schema40.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err28];
 }
@@ -1125,7 +1125,7 @@ return errors === 0;
 validate22.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
 export const context_skill_sidecar_v1 = validate23;
-const schema34 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/skill-sidecar/v1.json","title":"SkillSidecar","description":"agents/viewport.yaml inside a skill directory: the Viewport fields, kept out of SKILL.md for strict Agent Skills consumers. A key set both here and in the frontmatter is an error.","type":"object","additionalProperties":false,"properties":{"tools":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":128},"description":"Names of tools bound to this skill: visible and callable only while the skill is loaded."},"requires":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},"description":"Skills loaded first, in this order."},"loading":{"enum":["always","model","router","trigger","manual"],"description":"How the skill enters a session. Default model."},"triggers":{"type":"array","items":{"$ref":"#/$defs/trigger"},"description":"Conditions that load the skill (loading: trigger), also used as router hints."},"priority":{"type":"integer","minimum":0,"maximum":100,"description":"Eviction and truncation order for skills that are not required. Default 50."},"budget":{"type":"integer","minimum":1,"description":"Maximum tokens for the instructions. Exceeding it is a load error."},"version":{"type":"string","minLength":1,"description":"Free-form version label shown in events. Sessions pin the content hash."}},"$defs":{"trigger":{"type":"object","minProperties":1,"maxProperties":1,"additionalProperties":false,"properties":{"input":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"Matcher evaluated against the user input text."},"tool_called":{"type":"string","minLength":1,"description":"Fires after the named tool was called in this session."}}}}};
+const schema34 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/skill-sidecar/v1.json","title":"SkillSidecar","description":"agents/viewport.yaml inside a skill directory: the Viewport fields, kept out of SKILL.md for strict Agent Skills consumers. A key set both here and in the frontmatter is an error.","type":"object","additionalProperties":false,"properties":{"tools":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":128},"description":"Names of tools bound to this skill: visible and callable only while the skill is loaded."},"requires":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},"description":"Skills loaded first, in this order."},"loading":{"enum":["always","model","router","trigger","manual"],"description":"How the skill enters a session. Default model."},"triggers":{"type":"array","items":{"$ref":"#/$defs/trigger"},"description":"Conditions that load the skill (loading: trigger), also used as router hints."},"priority":{"type":"integer","minimum":0,"maximum":100,"description":"Eviction and truncation order for skills that are not required. Default 50."},"budget":{"type":"integer","minimum":1,"description":"Maximum tokens for the instructions. Exceeding it is a load error."},"version":{"type":"string","minLength":1,"description":"Free-form version label shown in events. Sessions pin the content hash."}},"$defs":{"trigger":{"type":"object","minProperties":1,"maxProperties":2,"additionalProperties":false,"properties":{"input":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"Matcher evaluated against the user input text."},"tool_called":{"type":"string","minLength":1,"description":"Fires after a call to the named tool succeeds in this session (it returned and did not throw)."},"result":{"$ref":"https://getviewport.com/schemas/matcher/v1.json","description":"With tool_called: fires only when the tool's return value matches. Use it when the tool reports failure as a value (for example { verified: false })."}}}}};
 
 function validate23(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 /*# sourceURL="https://getviewport.com/schemas/context/skill-sidecar/v1.json" */;

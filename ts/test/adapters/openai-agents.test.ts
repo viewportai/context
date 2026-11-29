@@ -176,7 +176,7 @@ describe("runOptions and the grant", () => {
       });
     const s = reg.session();
     expect(format(s, "pub_tool")).toBe("pub_tool is not available. Load the public skill first.");
-    expect(format(s, "export_all")).toBe("export_all cannot be used in this session.");
+    expect(format(s, "export_all")).toBe("export_all is not available right now.");
     expect(format(s, "admin_wipe")).toBe("SDK: not found");
     expect(format(s, "zzz")).toBe("SDK: not found");
     expect(format(reg.session({ allow: ["ops"] }), "pub_tool")).toBe("SDK: not found");

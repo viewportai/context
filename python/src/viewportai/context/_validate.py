@@ -23,19 +23,41 @@ SchemaId = Literal["context/load-result/v1", "context/session-state/v1", "contex
 
 
 def _refine_triggers(value: object) -> list[SpecIssue]:
-    """Trigger ``input`` matchers are checked by core's matcher compiler, the normative engine."""
+    """Trigger ``input`` and ``result`` matchers are checked by core's matcher compiler; a trigger is one kind."""
     triggers = cast("dict[str, Any]", value).get("triggers") if isinstance(value, dict) else None
     listed = as_list(triggers)
     if listed is None:
         return []
     issues: list[SpecIssue] = []
     for i, t in enumerate(listed):
-        if not isinstance(t, dict) or "input" not in t:
+        if not isinstance(t, dict):
             continue
-        try:
-            compile_matcher(cast("dict[str, Any]", t)["input"], at=f"triggers[{i}].input")
-        except SpecError as err:
-            issues.extend(err.issues)
+        trigger = cast("dict[str, Any]", t)
+        if "input" in trigger and "tool_called" in trigger:
+            issues.append(
+                SpecIssue(
+                    path=f"triggers[{i}]",
+                    code="context.trigger_two_kinds",
+                    message=(
+                        "A trigger is { input: <matcher> } or { tool_called: <tool>, result?: <matcher> }, not both."
+                    ),
+                )
+            )
+        elif "result" in trigger and "tool_called" not in trigger:
+            issues.append(
+                SpecIssue(
+                    path=f"triggers[{i}].result",
+                    code="context.trigger_result_without_tool",
+                    message="result matches a tool's return value, so it needs tool_called next to it.",
+                )
+            )
+        for key in ("input", "result"):
+            if key not in trigger:
+                continue
+            try:
+                compile_matcher(trigger[key], at=f"triggers[{i}].{key}")
+            except SpecError as err:
+                issues.extend(err.issues)
     return issues
 
 
