@@ -89,7 +89,7 @@ from .tokens import (
 from .tokens.counter import counter
 from .tools import RESOURCE_TOOL, SEARCH_TOOL, LoadResult, skill_block, skill_section, tool_schema
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "ALWAYS_PRIORITY",

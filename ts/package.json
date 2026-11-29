@@ -1,6 +1,6 @@
 {
   "name": "@viewportai/context",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Progressive skill loading, per-skill tool binding, context budgets and cache-friendly prompt assembly for any agent stack.",
   "license": "Apache-2.0",
   "author": "Viewport <hello@getviewport.com>",
