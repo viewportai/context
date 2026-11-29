@@ -20,6 +20,7 @@ Two skills, one folder each:
 
 ```markdown
 ---
+
 name: refunds
 description: Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.
 tools: [lookup_order, issue_refund]
@@ -34,6 +35,7 @@ Look up the order first. Refund the order total for damaged or wrong items. Refu
 
 ```markdown
 ---
+
 name: docs
 description: Answer how-to questions from the help center. Use for questions about features and settings.
 tools: [search_docs]
