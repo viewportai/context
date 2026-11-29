@@ -857,3 +857,24 @@ describe("release review round 12", () => {
     expect(many.prompt().tokens).toBe(one.prompt().tokens);
   });
 });
+
+describe("release review round 15", () => {
+  it("never lists node_modules as resources", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const { loadSkills } = await import("../src/index.js");
+    const root = mkdtempSync(join(tmpdir(), "ctx-nm-"));
+    try {
+      mkdirSync(join(root, "demo", "node_modules", "x"), { recursive: true });
+      mkdirSync(join(root, "demo", "references"), { recursive: true });
+      writeFileSync(join(root, "demo", "SKILL.md"), "---\nname: demo\ndescription: Demo.\n---\nBody.\n");
+      writeFileSync(join(root, "demo", "node_modules", "x", "token.txt"), "secret");
+      writeFileSync(join(root, "demo", "references", "faq.md"), "FAQ");
+      const reg = await loadSkills(root);
+      expect(reg.get("demo").resources).toEqual(["references/faq.md"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

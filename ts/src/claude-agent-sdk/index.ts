@@ -27,6 +27,7 @@ import {
   type SyncHookJSONOutput,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { skillBlock } from "../builtins.js";
 import { Session, type SessionState, type SkillRegistry, type Tool, type ToolResult } from "../index.js";
 
 /** Options for {@link withSkills}. */
@@ -100,7 +101,11 @@ export function withSkills(registry: SkillRegistry, options: ClaudeSkillsOptions
   };
 
   const mcpServers: Record<string, McpSdkServerConfigWithInstance> = {};
-  const builtins = session.tools.filter((t) => !registry.tools.has(t.name));
+  // The always-on server: built-ins plus every ambient tool (callable from the start, even if a skill also binds it).
+  const ambient = new Set(registry.ambient);
+  const builtins = session.tools.filter(
+    (t) => !registry.tools.has(t.name) || ambient.has(t.name) || registry.ownersOf(t.name).length === 0,
+  );
   mcpServers[loadServer] = createSdkMcpServer({
     name: loadServer,
     alwaysLoad: true,
@@ -171,14 +176,23 @@ function mcpTool(t: Tool, session: Session, sync: () => void): McpTool {
     description: t.description ?? "",
     inputSchema: shapeOf(t),
     handler: async (args: Record<string, unknown>) => {
+      const before = new Set(session.loadedNames);
       const r = await session.call(t.name, args);
-      if (r.load?.status === "loaded" || (r.load?.evicted.length ?? 0) > 0) {
-        // Claude Code builds no Context prompt per step, so open the next step here. Same-message calls are still
-        // impossible: the new tools' server is only enabled by the toggle below, after this message.
+      const added = session.loadedNames.filter((n) => !before.has(n));
+      if (added.length > 0 || [...before].some((n) => !session.has(n))) {
+        // Any change to what is loaded (a load_skill, an eviction, a tool_called trigger) re-syncs the servers.
+        // Claude Code builds no Context prompt per step and reports no message boundary, so open the next step here.
+        // A same-message call is then held back only by the new tools' server being disabled until the toggle below
+        // completes (not verified against the live SDK; see SECURITY.md).
         session.nextStep();
         sync();
       }
-      return toCallToolResult(r);
+      // A trigger load has no load_skill result to carry its instructions, and Claude Code's system prompt is fixed
+      // for the query, so they arrive in the result of the call that fired the trigger.
+      const instructions = r.load === undefined ? added.map((n) => skillBlock(session.registry.get(n))) : [];
+      return toCallToolResult(
+        instructions.length > 0 ? { ...r, content: [r.content, ...instructions].join("\n\n") } : r,
+      );
     },
   } as McpTool;
 }

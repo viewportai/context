@@ -28,7 +28,8 @@ asyncio.run(main())
 A skill's tools become callable in the next step, once a new prompt is built, so the model reads the instructions
 first; a tool called in the same step as its skill's load is refused with a message to call it next step.
 
-Adapters (extras): `viewportai.context.langgraph`, `.openai_agents`, `.claude_agent_sdk`, `.pydantic_ai`, `.anthropic`,
+Adapters (extras): `viewportai.context.langgraph`, `.openai_agents`, `.claude_agent_sdk` (preview), `.pydantic_ai`,
+`.anthropic`,
 `.openai`; test helpers in `viewportai.context.testing` and pytest fixtures (`tmp_skills`, `skills`, `skill_events`).
 
 Docs, examples and the design: https://github.com/viewportai/context. License: Apache-2.0.

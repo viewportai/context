@@ -163,3 +163,67 @@ describe("the grant", () => {
     expect(JSON.stringify(deny)).not.toContain("admin");
   });
 });
+
+describe("tool_called triggers", () => {
+  it("enables a trigger-loaded skill's server and delivers its instructions in the triggering call", async () => {
+    const { fakeSkills } = await import("../../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        verify: { description: "Verify.", tools: ["verify_identity"] },
+        account: {
+          description: "Account changes.",
+          body: "Only change the email after verification.",
+          tools: ["change_email"],
+          loading: "trigger",
+          triggers: [{ tool_called: "verify_identity", result: { verified: true } }],
+        },
+      },
+      {
+        tools: [
+          { name: "verify_identity", input_schema: { type: "object" }, execute: async () => ({ verified: true }) },
+          { name: "change_email", input_schema: { type: "object" }, execute: async () => "changed" },
+        ],
+      },
+    );
+    const ctx = withSkills(reg);
+    const q = ctx.attach(fakeQuery());
+    ctx.session.load("verify");
+    await ctx.refresh();
+    const server = await connect(ctx.options.mcpServers?.["skill-verify"]);
+    const r = await server.callTool({ name: "verify_identity", arguments: {} });
+    expect(text(r)).toContain('<skill_content name="account">');
+    expect(text(r)).toContain("Only change the email after verification.");
+    await ctx.settled();
+    expect(q.toggles.at(-1)).toEqual(["skill-account", true]);
+  });
+});
+
+describe("ambient tools", () => {
+  it("serves ambient tools on the always-on server", async () => {
+    const { fakeSkills, fakeTool } = await import("../../src/testing/index.js");
+    const reg = fakeSkills(
+      { a: { description: "A.", tools: ["t"] } },
+      { tools: [fakeTool("t"), fakeTool("get_time")], ambient: ["get_time"] },
+    );
+    const ctx = withSkills(reg);
+    const skills = await connect(ctx.options.mcpServers?.skills);
+    const listed = (await skills.listTools()).tools.map((t) => t.name);
+    expect(listed).toContain("get_time");
+  });
+});
+
+describe("ambient tools a skill also binds", () => {
+  it("serves them on the always-on server from the start", async () => {
+    const { fakeSkills, fakeTool } = await import("../../src/testing/index.js");
+    const reg = fakeSkills(
+      { a: { description: "A.", tools: ["lookup_order"] } },
+      {
+        tools: [fakeTool("lookup_order")],
+        ambient: ["lookup_order"],
+      },
+    );
+    const ctx = withSkills(reg);
+    const skills = await connect(ctx.options.mcpServers?.skills);
+    expect((await skills.listTools()).tools.map((t) => t.name)).toContain("lookup_order");
+  });
+});

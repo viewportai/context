@@ -177,7 +177,8 @@ async function readSkillDir(fs: Fs, path: Path, realRoot: string, dir: string): 
     if (depth > MAX_DEPTH) return;
     const entries = (await fs.readdir(d, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const e of entries) {
-      if (e.name.startsWith(".") || resources.length >= MAX_RESOURCES) continue;
+      // Dot files and node_modules are never resources (as in skill discovery).
+      if (e.name.startsWith(".") || e.name === "node_modules" || resources.length >= MAX_RESOURCES) continue;
       const full = path.join(d, e.name);
       const rel = path.relative(dir, full).split(path.sep).join("/");
       if (e.isDirectory()) await walk(full, depth + 1);

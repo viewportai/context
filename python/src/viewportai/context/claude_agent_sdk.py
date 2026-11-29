@@ -36,6 +36,7 @@ except ImportError as err:  # pragma: no cover - exercised only without the extr
 
 from ._shapes import as_map
 from .session import Session, SessionState, ToolResult
+from .tools import skill_block
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -133,13 +134,21 @@ def _mcp_tool(t: Tool[Any], session: Session, sync: Callable[[], None]) -> SdkMc
     """A core tool as an SDK MCP tool whose handler is ``session.call``."""
 
     async def handler(args: dict[str, Any]) -> dict[str, Any]:
+        before = set(session.loaded_names)
         r: ToolResult = await session.dispatch(t.name, args)
-        if (r.load is not None and r.load.status == "loaded") or (r.load is not None and r.load.evicted):
-            # Claude Code builds no Context prompt per step, so open the next step here. Same-message calls are still
-            # impossible: the new tools' server is only enabled by the toggle below, after this message.
+        added = [n for n in session.loaded_names if n not in before]
+        if added or any(n not in session for n in before):
+            # Any change to what is loaded (a load_skill, an eviction, a tool_called trigger) re-syncs the servers.
+            # Claude Code builds no Context prompt per step and reports no message boundary, so open the next step here.
+            # A same-message call is then held back only by the new tools' server being disabled until the toggle
+            # below completes (not verified against the live SDK; see SECURITY.md).
             session.next_step()
             sync()
-        out: dict[str, Any] = {"content": [{"type": "text", "text": r.content}]}
+        # A trigger load has no load_skill result to carry its instructions, and Claude Code's system prompt is fixed
+        # for the query, so they arrive in the result of the call that fired the trigger.
+        instructions = [skill_block(session.registry.get(n)) for n in added] if r.load is None else []
+        text = "\n\n".join([r.content, *instructions])
+        out: dict[str, Any] = {"content": [{"type": "text", "text": text}]}
         if not r.ok:
             out["is_error"] = True
         return out
@@ -177,7 +186,11 @@ def with_skills(
         raise TypeError(f'with_skills: server_name "{server_name}" collides with a skill server. Pick another name.')
 
     ctx = ClaudeSkills(session=sess, options={}, servers=servers)
-    builtins = [t for t in sess.tools if t.name not in registry.tools]
+    # The always-on server: built-ins plus every ambient tool (callable from the start, even if a skill also binds it).
+    ambient = set(registry.ambient)
+    builtins = [
+        t for t in sess.tools if t.name not in registry.tools or t.name in ambient or not registry.owners_of(t.name)
+    ]
     mcp_servers: dict[str, Any] = {}
     ctx.tools[server_name] = [_mcp_tool(t, sess, ctx.sync) for t in builtins]
     mcp_servers[server_name] = create_sdk_mcp_server(server_name, tools=ctx.tools[server_name])

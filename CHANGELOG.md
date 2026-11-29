@@ -25,9 +25,16 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
 - In LangGraph without `trustState`, a `tool_called` trigger load is not restored on later model or tool calls, so the
   tools it gates are not usable, and the router runs again over the user messages on every model and tool call
   (costly with a model-based router); set `trustState` when clients cannot write thread state.
-- The Claude Agent SDK adapter enforces the next-step rule by toggling skill servers, so it needs `attach(query)`:
-  without it every skill server stays enabled and the guard alone judges calls. A server toggle that fails is not
-  reported, and a parallel call in the load's own message may race the toggle (not verified against the live SDK).
+- The Claude Agent SDK adapter is a preview: the SDK reports no message boundary, so a second tool call in the same
+  model message as a skill load may run before the step opens; grants still hold, so only tools of allowed skills can
+  run. It needs
+  `attach(query)` to enable skill servers as skills load; a failed server toggle is not reported.
+- `tool_called` triggers do not carry across steps in the Pydantic AI adapter either: each tool call runs in a session
+  rebuilt from the messages, so the tools such a trigger gates are not offered on later steps.
+- Only skills the model loads list their resource files (`<skill_resources>` in the load result); `always`, router,
+  trigger and code loads do not, though `read_skill_resource` still reads a listed path.
+- Prompt-cache stability holds for the model's own loads; a router, trigger or code load changes the session tier
+  and binds tools outright, so it changes the cached prefix from that request on.
 - Security-relevant limits are listed in [SECURITY.md](SECURITY.md#known-limits).
 
 ### Added
@@ -71,8 +78,8 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
   (OpenAI `allowed_tools`), with renderers for Anthropic, OpenAI and Gemini requests.
 - Sessions rebuilt from any transcript shape (Anthropic, OpenAI Chat and Responses, AI SDK, LangChain, Pydantic AI,
   OpenAI Agents history), with strict replay rules; restored state is checked (`session.rejected`).
-- Adapters: Vercel AI SDK (TypeScript), LangChain v1 / LangGraph, OpenAI Agents SDK, Claude Agent SDK, Pydantic AI
-  (Python), and helpers for hand-written Anthropic and OpenAI tool-use loops.
+- Adapters: Vercel AI SDK (TypeScript), LangChain v1 / LangGraph, OpenAI Agents SDK, Claude Agent SDK (preview),
+  Pydantic AI (Python), and helpers for hand-written Anthropic and OpenAI tool-use loops.
 - Per-tenant registries: `SkillRegistry.extend` layers tenant skills and tools over a shared pack.
 - A `viewport-context` CLI in both languages (`lint`, `inspect`, `prompt`, `export`).
 - Testing helpers: scripted models for each framework, fake skills and tools, deterministic counters, vitest matchers

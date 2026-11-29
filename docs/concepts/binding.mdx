@@ -26,7 +26,10 @@ A skill's tools become callable on the model's next step, after it has read the 
 `load_skill`. A tool called in the same step as the load that binds it (parallel tool calls in one model message) is
 refused: "issue_refund is not available yet: the refunds skill was loaded in this same step. Read its instructions,
 then call issue_refund in your next step." Every adapter judges each call against the state the model saw when it
-wrote the call. A step starts when the next prompt is built; `session.next_step()` (`nextStep()`) does it by hand for
+wrote the call, except the Claude Agent SDK adapter, a preview: the SDK reports no message boundary, so a second tool
+call in the same model message as a skill load may run before the step opens; grants still hold, so only tools of
+allowed skills can run. A step starts when the next prompt is built; `session.next_step()` (`nextStep()`) does it by
+hand for
 hosts that dispatch several steps without building a prompt. Because building a prompt starts a step, call `prompt()`
 only when the model is about to see it; to look at state mid-step, use `session.loaded` or `session.state`. Loads from
 code (`session.load`) apply at once.

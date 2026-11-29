@@ -1162,7 +1162,15 @@ Read from the installed SDKs' type definitions and source, and tested against th
   triggers replay from the messages, the router runs again over the user messages in every model and tool call, so a
   pick from an earlier turn comes back); a
   `tool_called` trigger load is restored only with `trustState`, for hosts whose thread state clients cannot write.
-  Core refuses a restored router entry when no router is configured. Only `model` loads are evictable. Under a pack grant, a tenant skill binds only tools of
+  Core refuses a restored router entry when no router is configured.
+- **Claude Agent SDK and trigger loads (round 13).** The adapter re-syncs skill servers after any call that changes
+  what is loaded, not only after `load_skill`, and because Claude Code's system prompt is fixed for a query, the
+  instructions of a skill a `tool_called` trigger loads arrive in the result of the call that fired it. The cache
+  stability claim is scoped to the model's own loads.
+- **Preview adapter and the last minors (rounds 14 and 15).** The Claude Agent SDK reports no message boundary, so its
+  adapter is a preview in v0.1: a second tool call in the same model message as a skill load may run before the step
+  opens; grants still hold. Its always-on server serves every ambient tool, and resource listing skips
+  `node_modules` as SECURITY.md says. Round 15 found no blocker and no important issue. Only `model` loads are evictable. Under a pack grant, a tenant skill binds only tools of
   granted `model` or `always` pack skills. `loadSkills(path)` reads no config file unless `config` asks for one. A
   `load_skill` dispatched through `session.call` changes state synchronously before core runs the tool (its events
   are held and published inside core's recording), so parallel calls apply in call order whatever core awaits while

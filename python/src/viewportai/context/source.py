@@ -238,7 +238,8 @@ def _read_skill_dir(real_root: str, directory: str) -> RawSkill:
             return
         for e in sorted(os.scandir(d), key=lambda e: e.name):
             name = e.name
-            if name.startswith(".") or len(resources) >= MAX_RESOURCES:
+            # Dot files and node_modules are never resources (as in skill discovery).
+            if name.startswith(".") or name == "node_modules" or len(resources) >= MAX_RESOURCES:
                 continue
             rel = prefix + name
             if e.is_dir(follow_symlinks=False):

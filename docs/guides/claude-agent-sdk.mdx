@@ -1,7 +1,11 @@
 ---
-title: Claude Agent SDK
-description: In-process MCP servers, one per skill, enabled as skills load, with a PreToolUse guard.
+title: Claude Agent SDK (preview)
+description: In-process MCP servers, one per skill, enabled as skills load, with a PreToolUse guard. A preview adapter in v0.1.
 ---
+
+**Preview.** This adapter is a preview in v0.1. The Claude Agent SDK does not tell the adapter where one model message
+ends, so a second tool call in the same model message as a skill load may run before the step opens; grants still hold,
+so only tools of allowed skills can run. The core session and the other adapters enforce the next-step rule fully.
 
 <include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/claude-agent-sdk/main.py#agent</include>
 <include lang="ts" meta='tab="TypeScript"'>../../examples/ts/claude-agent-sdk/main.ts#agent</include>
@@ -18,8 +22,10 @@ registered; Claude Code's own tools and your other MCP servers are never touched
 After loading or unloading skills from code, call `refresh()`. Save `ctx.session.state` to resume a conversation.
 
 Two limits of this SDK path. Context's system prompt is fixed when you call `withSkills` (Claude Code owns the prompt
-after that), so skills loaded by a trigger or code mid-run reach the model through their tools' server, not through
-the system prompt; prefer model loads (`load_skill`) here, whose instructions arrive in the tool result. And when no
+after that). A model load's instructions arrive in the `load_skill` result, and a `tool_called` trigger's skill
+arrives in the result of the call that fired it (its server is enabled at the same time). A skill you load from code
+mid-run gets its server enabled after `refresh()`, but its instructions do not reach the model until the next query;
+prefer model loads here. And when no
 system prompt is given, the adapter appends Context's prompt to the `claude_code` preset, which is Claude Code's
 default behavior and cost profile; pass your own `systemPrompt` to change that.
 

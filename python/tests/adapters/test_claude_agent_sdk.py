@@ -140,3 +140,64 @@ async def test_servers_only_for_granted_skills_and_denials_never_name_a_hidden_o
     denied = await hook({"hook_event_name": "PreToolUse", "tool_name": "mcp__skill-public__shared"}, "t", None)
     reason = denied["hookSpecificOutput"]["permissionDecisionReason"]
     assert reason == "shared is not available. Load the public skill first."
+
+
+async def test_a_trigger_loaded_skill_gets_its_server_and_instructions() -> None:
+    from viewportai.core import Tool
+
+    from viewportai.context.testing import fake_skills
+
+    async def verify(args: dict[str, Any]) -> dict[str, bool]:
+        return {"verified": True}
+
+    async def change(args: dict[str, Any]) -> str:
+        return "changed"
+
+    reg = fake_skills(
+        {
+            "verify": {"description": "Verify.", "tools": ["verify_identity"]},
+            "account": {
+                "description": "Account changes.",
+                "body": "Only change the email after verification.",
+                "tools": ["change_email"],
+                "loading": "trigger",
+                "triggers": [{"tool_called": "verify_identity", "result": {"verified": True}}],
+            },
+        },
+        tools=[
+            Tool(name="verify_identity", input_schema={"type": "object"}, execute=verify),
+            Tool(name="change_email", input_schema={"type": "object"}, execute=change),
+        ],
+    )
+    ctx = with_skills(reg)
+    client = ctx.attach(FakeClient())
+    ctx.session.load("verify")
+    await ctx.refresh()
+    r = await handler(ctx, "skill-verify", "verify_identity")({})
+    assert '<skill_content name="account">' in text(r)
+    assert "Only change the email after verification." in text(r)
+    await ctx.settled()
+    assert client.toggles[-1] == ("skill-account", True)
+
+
+def test_ambient_tools_are_served_on_the_always_on_server() -> None:
+    from viewportai.context.testing import fake_skills, fake_tool
+
+    reg = fake_skills(
+        {"a": {"description": "A.", "tools": ["t"]}},
+        tools=[fake_tool("t"), fake_tool("get_time")],
+        ambient=["get_time"],
+    )
+    ctx = with_skills(reg)
+    assert "get_time" in [t.name for t in ctx.tools["skills"]]
+
+
+def test_an_ambient_tool_a_skill_also_binds_is_served_from_the_start() -> None:
+    from viewportai.context.testing import fake_skills, fake_tool
+
+    reg = fake_skills(
+        {"a": {"description": "A.", "tools": ["lookup_order"]}},
+        tools=[fake_tool("lookup_order")],
+        ambient=["lookup_order"],
+    )
+    assert "lookup_order" in [t.name for t in with_skills(reg).tools["skills"]]

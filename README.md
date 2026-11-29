@@ -24,12 +24,13 @@ requires: [support-voice]
 ```
 
 A session starts with only `load_skill`. Loading a skill binds its tools; calling a tool whose skill is not loaded is
-refused without running. A skill's tools become callable in the next step, so the model reads the instructions before
-it uses them: a tool called in the same step as its skill's load (parallel calls in one model message) is refused with
-a message telling the model to call it next step. A step starts each time a prompt is built, which an agent loop does
-before every model call; in a script, build the prompt or call `session.next_step()` (`nextStep()`). `session.call` is
-the dispatch path every adapter uses, so this is exactly what happens when the model calls `load_skill`. No model and
-no API key:
+refused without running. A skill's tools become callable in the next step, so the model reads the instructions before it
+uses them: a tool called in the same step as its skill's load (parallel calls in one model message) is refused with a
+message telling the model to call it next step (except in the Claude Agent SDK adapter, a preview: there a second tool
+call in the same model message as a skill load may run before the step opens; grants still hold, so only tools of
+allowed skills can run). A step starts each time a prompt is built, which an agent loop does before every model call; in
+a script, build the prompt or call `session.next_step()` (`nextStep()`). `session.call` is the dispatch path every
+adapter uses, so this is exactly what happens when the model calls `load_skill`. No model and no API key:
 
 ```python
 import asyncio
@@ -158,14 +159,15 @@ Then open `examples/ts/quickstart/skills/` and add a skill folder, or point `loa
 - **A support agent under a token budget.** Per-request extras give way by priority, and a skill load that does not
   fit evicts an older one, or is refused with a message the model can act on.
   [support-budget](examples/ts/support-budget) ([Python](examples/python/support-budget))
-- **The model loads skills inside a real agent loop.** One spread for the Vercel AI SDK, one middleware for LangChain
-  v1 / LangGraph, an agent clone for the OpenAI Agents SDK, in-process MCP servers for the Claude Agent SDK, a toolset
-  for Pydantic AI. [ai-sdk](examples/ts/ai-sdk), [langgraph](examples/ts/langgraph)
+- **The model loads skills inside a real agent loop.** One spread for the Vercel AI SDK, one middleware for LangChain v1
+  / LangGraph, an agent clone for the OpenAI Agents SDK, in-process MCP servers for the Claude Agent SDK (preview), a
+  toolset for Pydantic AI. [ai-sdk](examples/ts/ai-sdk), [langgraph](examples/ts/langgraph)
   ([Python](examples/python/langgraph)), [openai-agents](examples/python/openai-agents),
   [claude-agent-sdk](examples/python/claude-agent-sdk), [pydantic-ai](examples/python/pydantic-ai)
 - **Keeping the provider's prompt cache warm.** Tool names and order are stable, and Anthropic tools are declared with
-  `defer_loading`, so by construction a load never changes the request's tools array or cached system blocks; a test
-  counts prefix changes over a scripted run (offline, not against the live API).
+  `defer_loading`, so by construction a model's `load_skill` never changes the request's tools array or cached system
+  blocks (router, trigger and code loads go into the session tier and do); a test counts prefix changes over a
+  scripted run (offline, not against the live API).
   [tool-stability](examples/ts/tool-stability) ([Python](examples/python/tool-stability))
 - **A durable runtime.** A hand-built LangGraph graph whose model call runs in a DBOS step; Context's own work is pure,
   so a replay rebuilds the same state without calling the model again.
@@ -212,7 +214,8 @@ v0.1, unreleased.
 |---|---|
 | Skill format, sessions, binding guard, budgets, prompt assembly (TypeScript and Python) | Built |
 | Cross-language conformance suite | Built |
-| Adapters: AI SDK, LangChain / LangGraph, OpenAI Agents, Claude Agent SDK, Pydantic AI, Anthropic and OpenAI loops | Built |
+| Adapters: AI SDK, LangChain / LangGraph, OpenAI Agents, Pydantic AI, Anthropic and OpenAI loops | Built |
+| Claude Agent SDK adapter: A second tool call in the same model message as a skill load may run before the step opens; grants still hold, so only tools of allowed skills can run | Preview |
 | Per-tenant registries (`extend`), CLI, testing helpers, offline benchmark | Built |
 | Benchmark run with a live model (quality, not just tokens) | Planned |
 | Mastra adapter, Gemini adapter, refusal reasons, section provenance in events | Planned |

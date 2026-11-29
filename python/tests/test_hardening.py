@@ -773,3 +773,12 @@ def test_a_repeated_sent_entry_counts_once() -> None:
     one = reg.session(state={"v": 1, "loaded": [], "sent": [{"name": "a", "hash": "sha256:x"}]})
     many = reg.session(state={"v": 1, "loaded": [], "sent": [{"name": "a", "hash": "sha256:x"}] * 50})
     assert many.prompt().tokens == one.prompt().tokens
+
+
+def test_node_modules_is_never_listed_as_resources(tmp_path: Path) -> None:
+    (tmp_path / "demo" / "node_modules" / "x").mkdir(parents=True)
+    (tmp_path / "demo" / "references").mkdir(parents=True)
+    (tmp_path / "demo" / "SKILL.md").write_text("---\nname: demo\ndescription: Demo.\n---\nBody.\n")
+    (tmp_path / "demo" / "node_modules" / "x" / "token.txt").write_text("secret")
+    (tmp_path / "demo" / "references" / "faq.md").write_text("FAQ")
+    assert list(load_skills(tmp_path).get("demo").resources) == ["references/faq.md"]

@@ -50,10 +50,14 @@ These are known and accepted for 0.1. None lets a skill outside a session's `all
   on failure.
 - **Resources list the whole skill folder.** With `resources` on, every file in a skill folder except dot files and
   `node_modules` is listed and readable by the model. Keep secrets out of skill folders.
+- **The Claude Agent SDK adapter is a preview.** The SDK does not tell the adapter where one model message ends, so
+  a second tool call in the same model message as a skill load may run before the step opens; grants still hold, so only
+  tools of allowed skills can run. The core session and the other adapters are the guaranteed surface.
 - **Skill instructions are trusted content.** Catalog descriptions are escaped, but a loaded skill's instructions go
   into the prompt as written. Review third-party skill folders before loading them, as you would any prompt you ship.
 - **Discovery widens where skills come from.** With `discover: "agents"` in the config, skills are also read from
-  `<cwd>/.agents/skills`, `<cwd>/.claude/skills`, `~/.agents/skills` and `~/.claude/skills`. Without an `allow` list, any skill there can bind registry tools.
+  `<cwd>/.agents/skills`, `<cwd>/.claude/skills`, `~/.agents/skills` and `~/.claude/skills`. Without an `allow` list,
+  any skill there can bind registry tools.
   Set `allow` whenever discovery is on, and do it if your agent can write the working directory.
 - **The config file runs as code.** Without a skills path, `loadSkills()` imports `viewport.config.*` (and Python
   `load_skills()` reads `pyproject.toml`) from the working directory, and so does the CLI when you run it without a

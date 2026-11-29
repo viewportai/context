@@ -5,14 +5,16 @@ description: What keeps the provider's prompt cache warm as skills load, how to 
 
 Tool names are wire names (`Tool.name`), never variable names, and the tools array is built in a fixed order:
 `load_skill`, then ambient tools by name, then bound tools in load order. The only question is what changes when a
-skill loads.
+skill loads. The guarantees below are for the model's own loads (`load_skill`): a router, trigger or code load puts the
+skill's instructions in the session tier of the system prompt and binds its tools outright, so it changes the cached
+prefix from that request on, under every exposure mode.
 
 ## Bound: append only
 
 <include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#bound</include>
 <include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#bound</include>
 
-## Deferred: nothing changes
+## Deferred: nothing changes on a model load
 
 <include lang="python" meta='tab="Python" tab-group="lang"'>../../examples/python/tool-stability/main.py#deferred</include>
 <include lang="ts" meta='tab="TypeScript"'>../../examples/ts/tool-stability/main.ts#deferred</include>
