@@ -4,8 +4,11 @@ Progressive skill loading and per-skill tool binding for agents (Python, import 
 with a short catalog and one tool, `load_skill`; each skill's instructions and tools arrive only when it loads, inside a
 token budget. The npm package `@viewportai/context` implements the same spec, pinned by shared conformance vectors.
 
-Packages are not on npm/PyPI yet; install from source: see https://github.com/viewportai/context#install. Python 3.11
-or newer.
+```sh
+pip install viewport-context   # or: uv add viewport-context
+```
+
+Python 3.11 or newer. To build from source, see https://github.com/viewportai/context#from-source.
 
 ```python
 import asyncio

@@ -3,7 +3,20 @@ title: Quickstart
 description: Load a folder of skills, build a session, and watch tools appear as the agent loads skills.
 ---
 
-Packages are not on npm/PyPI yet; install from source:
+```sh
+npm install @viewportai/context @viewportai/core   # or: pnpm add @viewportai/context @viewportai/core
+pip install viewport-context                        # or: uv add viewport-context
+```
+
+The TypeScript package needs Node 22 or later and is ESM only. The Python package needs Python 3.11 or later. Adapters
+for LangGraph, the OpenAI Agents SDK and others are optional: install the framework you use alongside.
+
+**From source.**
+
+To run the examples or work on Context itself, clone it next to a checkout of
+[viewportai/core](https://github.com/viewportai/core) (Node 22.18 or later with corepack, Python 3.11+,
+[uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or later; the package itself runs on
+Node 22.
 
 ```sh
 git clone https://github.com/viewportai/core.git
@@ -12,13 +25,9 @@ cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
 cd context && make setup && make build
 ```
 
-Context builds against a checkout of core next to it (Node 22.18 or later with corepack, Python 3.11+,
-[uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or later; the package itself runs on
-Node 22. The repositories are private for now, so this needs access to `viewportai/core` and `viewportai/context`.
 Node 25 and later ship without corepack: run `npm install -g corepack` first, or install pnpm 10 and use `pnpm` in
-place of `corepack pnpm` (`make` falls back to `pnpm` on its own).
-
-Once published, the packages are `viewport-context` on PyPI and `@viewportai/context` on npm.
+place of `corepack pnpm` (`make` falls back to `pnpm` on its own). pnpm may print "Ignored build scripts: esbuild";
+that is expected and needs no action.
 
 ## 1. Write skills
 

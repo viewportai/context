@@ -4,8 +4,11 @@ Progressive skill loading and per-skill tool binding for agents (TypeScript). Th
 one tool, `load_skill`; each skill's instructions and tools arrive only when it loads, inside a token budget. The
 Python package `viewport-context` implements the same spec, pinned by shared conformance vectors.
 
-Packages are not on npm/PyPI yet; install from source: see https://github.com/viewportai/context#install. Node 22 or
-newer, ESM only.
+```sh
+npm install @viewportai/context @viewportai/core   # or: pnpm add @viewportai/context @viewportai/core
+```
+
+Node 22 or newer, ESM only. To build from source, see https://github.com/viewportai/context#from-source.
 
 ```ts
 import { loadSkills } from "@viewportai/context";

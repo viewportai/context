@@ -110,7 +110,20 @@ refusal names it, and `load_skill` answers its name like one that does not exist
 
 ## Install
 
-Packages are not on npm/PyPI yet; install from source:
+```sh
+npm install @viewportai/context @viewportai/core   # or: pnpm add @viewportai/context @viewportai/core
+pip install viewport-context                        # or: uv add viewport-context
+```
+
+The TypeScript package needs Node 22 or later and is ESM only. The Python package needs Python 3.11 or later. Adapters
+for LangGraph, the OpenAI Agents SDK and others are optional: install the framework you use alongside.
+
+### From source
+
+To run the examples or work on Context itself, clone it next to a checkout of
+[viewportai/core](https://github.com/viewportai/core) (Node 22.18 or later with corepack, Python 3.11+,
+[uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or later; the package itself runs on
+Node 22.
 
 ```sh
 git clone https://github.com/viewportai/core.git
@@ -119,20 +132,13 @@ cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
 cd context && make setup && make build
 ```
 
-Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.18 or
-later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). tsup 9, the build tool, declares Node 22.18 or
-later; the package itself runs on Node 22. The repositories are private for now, so this
-needs access to `viewportai/core` and `viewportai/context`.
-
 Node 25 and later ship without corepack: run `npm install -g corepack` first, or install pnpm 10 and use `pnpm` in
 place of `corepack pnpm` (`make` falls back to `pnpm` on its own). pnpm may print "Ignored build scripts: esbuild";
 that is expected and needs no action.
 
-Once published, the packages are `@viewportai/context` on npm and `viewport-context` on PyPI.
-
 ## Getting started in 5 minutes
 
-From `context/` (where the install block leaves you), with no API keys:
+From a source clone (`context/`, where the block above leaves you), with no API keys:
 
 ```sh
 cd examples/ts/quickstart && node --experimental-strip-types main.ts && cd ../../..
@@ -191,8 +197,6 @@ core tools, its guard is a core tool middleware, and every load, unload and prom
 | [daemon](https://github.com/viewportai/daemon) | Run and supervise coding agents on your own machines |
 | [relay](https://github.com/viewportai/relay) | Connect daemons on many machines to one place over WebSockets |
 | [console](https://github.com/viewportai/console) | A local, self-hostable control plane for daemons, approvals and eval runs |
-
-The repositories are private for now.
 
 ## Docs
 
