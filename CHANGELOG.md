@@ -22,6 +22,9 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
 - `tool_called` triggers are not rebuilt from history. Adapters that rebuild the session from messages on every step
   (the Vercel AI SDK) therefore keep a `tool_called` trigger load only within the step that ran the tool; use input
   triggers or a code load there, or keep `session.state`.
+- In LangGraph without `trustState`, a `tool_called` trigger load is not restored on later model or tool calls, so the
+  tools it gates are not usable, and the router runs again over the user messages on every model and tool call
+  (costly with a model-based router); set `trustState` when clients cannot write thread state.
 - The Claude Agent SDK adapter enforces the next-step rule by toggling skill servers, so it needs `attach(query)`:
   without it every skill server stays enabled and the guard alone judges calls. A server toggle that fails is not
   reported, and a parallel call in the load's own message may race the toggle (not verified against the live SDK).
@@ -51,6 +54,10 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
 - A tool bound by a `tool_called` trigger mid-step waits for the next step; a model load never evicts a trigger or
   router load; the LangGraph adapter checks trigger and router entries in graph state as model loads; `lint` reports
   `context.trigger_tool_unknown` and `context.trigger_gate_open`.
+- LangGraph: without `trustState`, only model loads are restored from graph state; input triggers replay from the
+  messages and the router runs again over the user messages on each call. A restored router entry is refused when no
+  router is configured, and a cancelled `load_skill` call loads nothing. Only model loads are evictable. `loadSkills(path)` / `load_skills(path)` read no config file
+  unless `config` is set (a config file runs as code and can widen where skills come from).
 
 - Skills as Agent Skills folders (`SKILL.md`), with Viewport fields (`tools`, `requires`, `loading`, `triggers`,
   `priority`, `budget`) in the frontmatter or an `agents/viewport.yaml` sidecar. Strict validation that reports every

@@ -9,8 +9,13 @@ description: One middleware for create_agent / createAgent; loaded skills live i
 `with_skills(skills)` / `withSkills(skills)` returns a LangChain v1 agent middleware that:
 
 - adds a private `_skills` key to the graph state, persisted by your checkpointer per `thread_id`. Private keys are
-  not part of the agent's input or output schema, so a client of a deployed graph cannot write which skills are
-  loaded (read it with `agent.get_state(config)` / `agent.getState(config)`);
+  not part of the agent's input or output schema, so the agent's input cannot set which skills are loaded (read it
+  with `agent.get_state(config)` / `agent.getState(config)`). Thread state can still be written from outside the
+  graph (`update_state`, a server's thread state endpoint), so without `trust_state=True` / `trustState: true` only
+  model loads are restored from it: input triggers replay from the messages, the router runs again over the user
+  messages in every model and tool call (so earlier turns' picks come back), and a `tool_called` trigger load is not
+  restored (the tools it gates are not
+  usable after its call). Set it when clients cannot write thread state;
 - registers `load_skill` and every bindable tool, so the tool node can execute them, and filters the tools the model
   sees on each model call to the bound ones;
 - adds Context's system prompt after yours;

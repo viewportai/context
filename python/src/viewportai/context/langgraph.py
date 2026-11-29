@@ -10,8 +10,9 @@
 Loaded skills live in the private graph state key ``_skills`` (a ``SessionState``), kept out of the agent's input and
 output, so they survive checkpoints per ``thread_id`` and the agent's input cannot set them. Graph state can still be
 written from outside (``update_state``, a server's thread state endpoint), so every entry read back is checked against
-the grant, and code, trigger and router loads are checked as model loads: load ``manual`` skills from your own code
-each turn. The per-conversation ``Session`` is rebuilt from that key and the messages on every model and tool call.
+the grant, and only model loads are restored unless you pass ``trust_state``: input triggers replay from the messages
+and the router runs again over each call's user messages. Load ``manual`` skills from your own code each turn. The
+per-conversation ``Session`` is rebuilt from that key and the messages on every model and tool call.
 Needs ``pip install viewport-context[langgraph]``.
 """
 
@@ -129,36 +130,58 @@ def _plain(m: object) -> object:
     return m
 
 
-def skills_session(registry: SkillRegistry, state: Mapping[str, Any]) -> Session:
+def skills_session(registry: SkillRegistry, state: Mapping[str, Any], *, trust_state: bool = False) -> Session:
     """The conversation's session, from graph state: the persisted skills state, then the messages replayed on top
     (model loads are in the transcript). Use it in custom graph nodes. It reads the middleware's private ``_skills`` key
     when the state has one, and otherwise a custom graph's own ``skills`` field. Keep that field out of your graph's
-    input schema: whatever can write it decides which skills are loaded."""
-    return _session_from(registry, state, SKILLS_KEY if SKILLS_KEY in state else "skills")
+    input schema: whatever can write it decides which skills are loaded. ``trust_state=True`` restores trigger and
+    router loads from it; leave it off when clients can write thread state (see ``with_skills``), and with a router
+    call ``await session.prepare(last_user_text)`` yourself."""
+    return _session_from(registry, state, SKILLS_KEY if SKILLS_KEY in state else "skills", trust_state)
 
 
-def _session_from(registry: SkillRegistry, state: Mapping[str, Any], key: str) -> Session:
+def _session_from(registry: SkillRegistry, state: Mapping[str, Any], key: str, trust_state: bool) -> Session:
     """The middleware's own path passes the private key only, never a public field a client might be able to write."""
     saved = as_map(state.get(key))
     messages = list(state.get("messages", []))
     return registry.session(
-        state=_as_model_loads(saved) if saved is not None and saved.get("v") == 1 else None,
+        state=_untrusted(registry, saved, trust_state) if saved is not None and saved.get("v") == 1 else None,
         messages=messages,
     )
 
 
-def _as_model_loads(saved: Mapping[str, Any]) -> SessionState:
-    """Graph state can be written from outside the graph, so code, trigger and router loads read back from it are
-    checked as model loads: only skills the model may load are restored, and a forged entry cannot open a gate. Input
-    triggers replay from the messages and the router runs again on each turn's input."""
+def _untrusted(registry: SkillRegistry, saved: Mapping[str, Any], trust_state: bool) -> SessionState:
+    """Graph state can be written from outside the graph (``update_state``, a server's thread state endpoint). Without
+    ``trust_state`` only model loads are restored from it; everything else is re-derived from facts a forger cannot
+    fake: input triggers replay from the messages, and the router runs again over the user messages (``_rederive``).
+    A ``tool_called`` trigger load is not restored, so the tools it gates stay closed. Code loads (``via: manual``) are
+    always checked as model loads: load ``manual`` skills from your own code each turn."""
+    gated = {"manual"} if trust_state else {"manual", "trigger", "router"}
     loaded = [
-        {**entry, "via": "model"} if entry.get("via") in ("manual", "trigger", "router") else dict(entry)
+        {**entry, "via": "model"} if entry.get("via") in gated else dict(entry)
         for entry in (as_map(e) or {} for e in as_list(saved.get("loaded")) or [])
     ]
-    return cast("SessionState", {**saved, "loaded": loaded})
+    # `sent` only counts tokens and is recomputed when the messages replay, so untrusted state does not supply it.
+    rest = dict(saved) if trust_state else {k: v for k, v in saved.items() if k != "sent"}
+    return cast("SessionState", {**rest, "loaded": loaded})
 
 
-def _call_session(registry: SkillRegistry, state: Mapping[str, Any], call_id: str | None) -> Session:
+async def _rederive(
+    registry: SkillRegistry, session: Session, messages: Sequence[object], trust_state: bool
+) -> Session:
+    """Without ``trust_state``, router picks are not read from graph state: run the router again over every user
+    message, in order (inputs are deduplicated, so each runs once per rebuilt session), so picks from earlier turns come
+    back."""
+    if trust_state or registry.options.router is None:
+        return session
+    for text in _human_texts(messages):
+        await session.prepare(text)
+    return session
+
+
+def _call_session(
+    registry: SkillRegistry, state: Mapping[str, Any], call_id: str | None, trust_state: bool = False
+) -> Session:
     """The session a tool call runs in: graph state up to, not including, the AI message that made the call. Its
     siblings (parallel calls) apply their own updates through the reducer, and the call itself is the live one."""
     messages = list(state.get("messages", []))
@@ -168,24 +191,48 @@ def _call_session(registry: SkillRegistry, state: Mapping[str, Any], call_id: st
         if any(c.get("id") == call_id for c in calls):
             at = i
             break
-    return _session_from(registry, {**state, "messages": messages[:at] if at >= 0 else messages}, SKILLS_KEY)
+    return _session_from(
+        registry, {**state, "messages": messages[:at] if at >= 0 else messages}, SKILLS_KEY, trust_state
+    )
+
+
+async def _acall_session(
+    registry: SkillRegistry, state: Mapping[str, Any], call_id: str | None, trust_state: bool
+) -> Session:
+    """``_call_session`` with the router run again over the user messages before the call (see ``_rederive``)."""
+    session = _call_session(registry, state, call_id, trust_state)
+    messages = list(state.get("messages", []))
+    return await _rederive(registry, session, messages, trust_state)
 
 
 def _last_human_text(messages: Sequence[object]) -> str | None:
     for m in reversed(messages):
-        msg = as_map(m)
-        kind = getattr(m, "type", None) or (msg.get("role") if msg is not None else None)
-        if kind not in ("human", "user"):
-            continue
-        content = getattr(m, "content", None) if msg is None else msg.get("content")
-        if isinstance(content, str):
-            return content
-        blocks = as_list(content)
-        if blocks is not None:
-            parts = [as_map(b) for b in blocks]
-            text = "\n".join(str(p.get("text", "")) for p in parts if p is not None and p.get("type") == "text")
-            return text or None
-        return None
+        if _is_human(m):
+            return _human_text(m)
+    return None
+
+
+def _human_texts(messages: Sequence[object]) -> list[str]:
+    """Every user message's text, in order."""
+    return [t for t in (_human_text(m) for m in messages if _is_human(m)) if t is not None]
+
+
+def _is_human(m: object) -> bool:
+    msg = as_map(m)
+    kind = getattr(m, "type", None) or (msg.get("role") if msg is not None else None)
+    return kind in ("human", "user")
+
+
+def _human_text(m: object) -> str | None:
+    msg = as_map(m)
+    content = getattr(m, "content", None) if msg is None else msg.get("content")
+    if isinstance(content, str):
+        return content
+    blocks = as_list(content)
+    if blocks is not None:
+        parts = [as_map(b) for b in blocks]
+        text = "\n".join(str(p.get("text", "")) for p in parts if p is not None and p.get("type") == "text")
+        return text or None
     return None
 
 
@@ -265,9 +312,10 @@ class SkillsMiddleware(AgentMiddleware):
 
     state_schema = SkillsState  # type: ignore[assignment]
 
-    def __init__(self, registry: SkillRegistry, name: str = "ViewportSkills") -> None:
+    def __init__(self, registry: SkillRegistry, name: str = "ViewportSkills", *, trust_state: bool = False) -> None:
         super().__init__()
         self.registry = registry
+        self._trust_state = trust_state
         self._name = name
         template = registry.session()
         self._managed = {t.name for t in template.tools}
@@ -285,7 +333,7 @@ class SkillsMiddleware(AgentMiddleware):
         text = _last_human_text(state.get("messages", []))
         if text is None:
             return None
-        session = _session_from(self.registry, state, SKILLS_KEY)
+        session = _session_from(self.registry, state, SKILLS_KEY, self._trust_state)
         before = session.state
         await session.prepare(text)
         delta = skills_delta(cast("Mapping[str, Any]", before), session)
@@ -295,8 +343,7 @@ class SkillsMiddleware(AgentMiddleware):
         return _run_sync(self.abefore_agent(state, runtime))
 
     # ---- model calls: only bound tools, plus Context's system prompt
-    def _shape(self, request: ModelRequest) -> ModelRequest:
-        session = _session_from(self.registry, request.state, SKILLS_KEY)
+    def _shape(self, request: ModelRequest, session: Session) -> ModelRequest:
         prompt = session.prompt(None, messages=[_plain(m) for m in request.messages])
         order = {n: i for i, n in enumerate(prompt.tool_names)}
 
@@ -315,11 +362,16 @@ class SkillsMiddleware(AgentMiddleware):
             tools=[*others, *ours], system_message=SystemMessage(content=text) if text else request.system_message
         )
 
+    async def _model_session(self, request: ModelRequest) -> Session:
+        state = as_map(request.state) or {}
+        session = _session_from(self.registry, state, SKILLS_KEY, self._trust_state)
+        return await _rederive(self.registry, session, list(state.get("messages", [])), self._trust_state)
+
     def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Any]) -> Any:
-        return handler(self._shape(request))
+        return handler(self._shape(request, _run_sync(self._model_session(request))))
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[Any]]) -> Any:
-        return await handler(self._shape(request))
+        return await handler(self._shape(request, await self._model_session(request)))
 
     # ---- tool calls: dispatched through the conversation's session
     async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Awaitable[Any]]) -> Any:
@@ -329,7 +381,7 @@ class SkillsMiddleware(AgentMiddleware):
             return await handler(request)
         call_id = call.get("id")
         state: Mapping[str, Any] = as_map(request.state) or {}
-        session = _call_session(self.registry, state, call_id)
+        session = await _acall_session(self.registry, state, call_id, self._trust_state)
         before = cast("Mapping[str, Any]", session.state)
 
         async def native() -> Any:
@@ -362,7 +414,9 @@ def _builtin(t: Tool[Any]) -> BaseTool:
     )
 
 
-def with_skills(registry: SkillRegistry, *, name: str = "ViewportSkills") -> SkillsMiddleware:
+def with_skills(
+    registry: SkillRegistry, *, name: str = "ViewportSkills", trust_state: bool = False
+) -> SkillsMiddleware:
     """A LangChain v1 middleware that gives an agent skills:
 
     - registers ``load_skill`` and every registry tool (each call is checked by the conversation's session, so an
@@ -373,5 +427,11 @@ def with_skills(registry: SkillRegistry, *, name: str = "ViewportSkills") -> Ski
 
     It composes with other middleware: it only removes unbound registry tools from the request, and keeps every other
     tool and your system prompt.
+
+    ``trust_state=True`` restores trigger and router loads from graph state. Turn it on only when clients cannot write
+    thread state (no thread state endpoint exposed to them): otherwise a forged ``_skills`` entry would open a gate. Off
+    by default, input triggers replay from the messages, the router runs again over the user messages in every model
+    and tool call, and a ``tool_called`` trigger load is not restored, so the tools it gates are not usable after its
+    call.
     """
-    return SkillsMiddleware(registry, name)
+    return SkillsMiddleware(registry, name, trust_state=trust_state)

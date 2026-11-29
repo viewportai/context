@@ -68,8 +68,9 @@ class RegistryOptions(SessionOptions, total=False):
 class LoadOptions(RegistryOptions, total=False):
     """Options only ``load_skills`` takes: where config comes from."""
 
-    config: NotRequired[Literal[False] | str | Path]
-    """``False`` skips ``pyproject.toml``; a path names the file. Default: search the working directory."""
+    config: NotRequired[bool | str | Path]
+    """``True`` searches the working directory for ``pyproject.toml``, a path names the file, ``False`` skips it.
+    Default: search only when no skills path is passed, since the file can widen where skills come from."""
     cwd: NotRequired[str | Path]
     """Directory to search for the config file and resolve default paths against. Default: the working directory."""
     discover: NotRequired[Literal["none", "agents"]]
@@ -148,7 +149,12 @@ def _prepare(
     cwd: Any = opts.pop("cwd", None)
     env: Any = opts.pop("env", None)
     discover_arg: Any = opts.pop("discover", None)
-    file_ctx: dict[str, Any] = {} if config is False else load_config(cwd=cwd, file=config).context
+    # pyproject.toml can widen where skills come from, so it is read only when you ask: by passing no skills path
+    # (convention mode), ``config=True``, or a file.
+    read_config = from_ is None if config is None else config is not False
+    file_ctx: dict[str, Any] = (
+        load_config(cwd=cwd, file=None if config is True else config).context if read_config else {}
+    )
     environment = env_config(env)
     file_skills = file_ctx.pop("skills", None)
     file_discover = file_ctx.pop("discover", None)
@@ -470,8 +476,10 @@ class SkillRegistry:
             # A tool already in the pack counts only through the pack (passing the same Tool object again adds nothing).
             reachable = {name for name in (_as_tool(t).name for t in tools) if name not in self.tools}
             reachable.update(n for n in self.tools if not self.owners_of(n))
+            # Tools of granted pack skills the model can load (or that are always loaded): never a tool a trigger,
+            # router or code-only skill gates.
             for s in self:
-                if all(n in base_allow for n in self.closure(s.name)):
+                if s.loading in ("model", "always") and all(n in base_allow for n in self.closure(s.name)):
                     reachable.update(s.tools)
             over.extend(
                 SpecIssue(

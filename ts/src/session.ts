@@ -26,7 +26,7 @@ import {
   wrapTool,
 } from "./core.js";
 import { ContextError, fmt, SkillNotFound, ToolNotLoaded } from "./errors.js";
-import { type LoadStatus, publish, type Via } from "./events.js";
+import { type ContextEvent, type LoadStatus, publish, type Via } from "./events.js";
 import { buildPrompt, type Prompt, type PromptOptions } from "./prompt.js";
 import type { SkillRegistry } from "./registry.js";
 import { rank } from "./routers/keyword.js";
@@ -172,7 +172,8 @@ const GUARDED = new WeakMap<Tool, Session>();
 const RESULT_SLOT = Symbol.for("viewportai.context.result");
 /** Default cap, in tokens, for one read_skill_resource result. Override with `budget.sections.resources`. */
 export const RESOURCE_CAP = 8_000;
-const EVICTABLE: ReadonlySet<Via> = new Set(["model", "router", "trigger"]);
+/** Only model loads give way under budget pressure: a router or trigger load is policy and is never evicted. */
+const EVICTABLE: ReadonlySet<Via> = new Set(["model"]);
 
 /**
  * One conversation's view of a registry: which skills are loaded, which tools are bound, and the next prompt.
@@ -189,6 +190,8 @@ export class Session {
   readonly options: ResolvedOptions;
   #plan: Plan;
   #entries: Entry[] = [];
+  /** Events of a load applied early in session.call, published later inside core's recording of the call. */
+  #held: ContextEvent[] | undefined;
   /** Transcript-tier entries no longer loaded: their instructions were sent and stay in the conversation. */
   #sent: Entry[] = [];
   #names = new Set<string>();
@@ -432,7 +435,18 @@ export class Session {
       const hint = didYouMean(name, this.visibleToolNames);
       return fail("context.tool_unknown", `There is no tool named "${name}".${hint ? ` Did you mean "${hint}"?` : ""}`);
     }
-    const slot: { result?: ToolResult } = {};
+    // A load changes state here, synchronously, before anything is awaited: parallel calls from one model message then
+    // apply in call order whatever core awaits inside its tool wrapper (argument parsing, validation).
+    const slot: { result?: ToolResult; applied?: ToolResult; events?: ContextEvent[] } = {};
+    if (name === this.options.toolName && !options.signal?.aborted) {
+      this.#held = [];
+      try {
+        slot.applied = this.#callLoad(args && typeof args === "object" ? args : {});
+      } finally {
+        slot.events = this.#held;
+        this.#held = undefined;
+      }
+    }
     const ctx: ToolContext = {
       ...(options.callId !== undefined && { callId: options.callId }),
       ...(options.signal && { signal: options.signal }),
@@ -610,9 +624,13 @@ export class Session {
     }
     for (const c of state.called ?? []) this.#called.add(c);
     // Instructions already in the transcript stay counted; their content is recounted with this session's counter.
+    // Each skill and content digest counts once: a repeated entry cannot inflate the budget.
+    const seen = new Set<string>();
     for (const e of state.sent ?? []) {
-      if (this.registry.has(e.name))
-        this.#sent.push(this.#entry(this.registry.get(e.name), "model", "transcript", 0, e.hash));
+      const key = `${e.name}\u0000${e.hash}`;
+      if (seen.has(key) || !this.registry.has(e.name)) continue;
+      seen.add(key);
+      this.#sent.push(this.#entry(this.registry.get(e.name), "model", "transcript", 0, e.hash));
     }
     this.#commit(entries);
     // `called` is a record, never a gate: tool_called triggers are judged on each live call (and its result), so a
@@ -632,7 +650,7 @@ export class Session {
       case "model":
         return this.#plan.loadableSet.has(e.name);
       case "router":
-        return this.#plan.routable.some((s) => s.name === e.name);
+        return this.options.router !== undefined && this.#plan.routable.some((s) => s.name === e.name);
       case "trigger":
         return this.#plan.triggerSkills.some((t) => t.name === e.name);
       case "manual":
@@ -655,6 +673,11 @@ export class Session {
   /** Skills binding `tool` that the model may load: refusals never point the model at a load that would fail. */
   #grantedOwners(tool: string): string[] {
     return this.registry.ownersOf(tool).filter((s) => this.#plan.loadableSet.has(s));
+  }
+
+  #emit(event: ContextEvent): void {
+    if (this.#held) this.#held.push(event);
+    else publish(this.options, event);
   }
 
   /** The first skill in `name`'s closure that is outside `allow` and not static, if any. */
@@ -737,8 +760,8 @@ export class Session {
       const protect = new Set([...this.options.required, ...this.registry.closure(name)]);
       const order = kept
         .map((e, i) => ({ e, i }))
-        // A model load evicts only other model loads: a trigger or router load is policy the model must not strip.
-        .filter(({ e }) => EVICTABLE.has(e.via) && (via !== "model" || e.via === "model") && !protect.has(e.name))
+        // Only model loads give way (EVICTABLE): a trigger or router load is policy and is never evicted.
+        .filter(({ e }) => EVICTABLE.has(e.via) && !protect.has(e.name))
         .sort((a, b) => this.registry.get(a.e.name).priority - this.registry.get(b.e.name).priority || a.i - b.i)
         .map(({ e }) => e.name);
       while (over) {
@@ -806,12 +829,12 @@ export class Session {
     }
     this.#commit([...kept, ...added]);
     if (emitEvents) {
-      for (const e of evicted) publish(this.options, { type: "skill_unload", skill: e, reason: "evicted" });
+      for (const e of evicted) this.#emit({ type: "skill_unload", skill: e, reason: "evicted" });
       for (const e of added) {
         if (e.name === name) continue;
         const tools = toolsOf.get(e.name) ?? [];
         const tokens = e.tokens + (allowed ? 0 : tools.reduce((s, t) => s + this.#plan.toolTokens(t), 0));
-        publish(this.options, {
+        this.#emit({
           type: "skill_load",
           skill: e.name,
           tools,
@@ -849,7 +872,7 @@ export class Session {
   ): LoadResult {
     const result: LoadResult = { tokens: 0, tools: [], also_loaded: [], evicted: [], message: null, ...r };
     if (emitEvents) {
-      publish(this.options, {
+      this.#emit({
         type: "skill_load",
         skill: result.skill,
         tools: event.tools,
@@ -994,10 +1017,20 @@ export class Session {
       name: b.name,
       description: b.description,
       input_schema: b.input_schema,
-      // The state change of a load happens synchronously inside run(), before anything is awaited.
+      // The state change of a load happens synchronously: in session.call before core runs the tool (the result waits
+      // in the slot), or inside run() when a framework calls the tool directly.
       execute: async (args: Record<string, unknown>, ctx?: ToolContext) => {
-        const result = await run(args && typeof args === "object" ? args : {});
-        const slot = (ctx?.attributes as Record<symbol, { result?: ToolResult }> | undefined)?.[RESULT_SLOT];
+        const slot = (
+          ctx?.attributes as
+            | Record<symbol, { result?: ToolResult; applied?: ToolResult; events?: ContextEvent[] }>
+            | undefined
+        )?.[RESULT_SLOT];
+        // Events of a load applied in session.call are published here, inside core's recording, so they keep the
+        // call as their parent.
+        for (const e of slot?.events ?? []) publish(this.options, e);
+        // A cancelled step loads nothing, as a rebuild from the transcript would agree (sync drops unanswered loads).
+        if (!slot?.applied && ctx?.signal?.aborted) throw ctx.signal.reason ?? new Error("The call was cancelled.");
+        const result = slot?.applied ?? (await run(args && typeof args === "object" ? args : {}));
         if (slot) slot.result = result;
         return result.content;
       },

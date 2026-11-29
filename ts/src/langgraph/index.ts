@@ -7,8 +7,8 @@
  * Loaded skills live in the private graph state key `_skills` (a `SessionState`), kept out of the agent's input and
  * output, so they survive checkpoints per `thread_id` and the agent's input cannot set them. Graph state can still be
  * written from outside (`updateState`, a server's thread state endpoint), so every entry read back is checked against
- * the grant, and code, trigger and router loads are checked as model loads: load `manual` skills from your own code
- * each turn. The per-conversation `Session` is rebuilt from that key and the messages on every model and tool call.
+ * the grant, and only model loads are restored unless you pass `trustState`: input triggers replay from the messages
+ * and the router runs again over each call's user messages. Load `manual` skills from your own code each turn. The per-conversation `Session` is rebuilt from that key and the messages on every model and tool call.
  *
  * @module
  */
@@ -111,7 +111,9 @@ export function skillsDelta(before: SessionState, session: Session): SkillsUpdat
  * The conversation's session, from graph state: the persisted skills state, then the messages replayed on top (model
  * loads are in the transcript). Use it in custom graph nodes. It reads the middleware's private `_skills` key when the
  * state has one, and otherwise a custom graph's own `skills` field. Keep that field out of your graph's input schema:
- * whatever can write it decides which skills are loaded.
+ * whatever can write it decides which skills are loaded. `trustState: true` restores trigger and router loads from it;
+ * leave it off when clients can write thread state (see `withSkills`), and with a router call
+ * `await session.prepare(lastUserText)` yourself.
  *
  *     const session = skillsSession(skills, state);
  *     const tools = session.prompt().toolNames;
@@ -123,43 +125,72 @@ export function skillsSession(
     readonly skills?: SessionState | undefined;
     readonly messages?: readonly unknown[];
   },
+  options: { trustState?: boolean } = {},
 ): Session {
-  return sessionFrom(registry, state, SKILLS_KEY in state ? SKILLS_KEY : "skills");
+  return sessionFrom(registry, state, SKILLS_KEY in state ? SKILLS_KEY : "skills", options.trustState ?? false);
 }
 
 /** The middleware's own path: only the private key, never a public field a client might be able to write. */
-function sessionFrom(registry: SkillRegistry, state: { readonly messages?: readonly unknown[] }, key: string): Session {
+function sessionFrom(
+  registry: SkillRegistry,
+  state: { readonly messages?: readonly unknown[] },
+  key: string,
+  trustState: boolean,
+): Session {
   const saved = (state as Record<string, unknown>)[key] as SessionState | undefined;
   return registry.session({
-    ...(saved?.v === 1 && { state: asModelLoads(saved) }),
+    ...(saved?.v === 1 && { state: untrusted(registry, saved, trustState) }),
     ...(state.messages && { messages: state.messages }),
   });
 }
 
 /**
  * Graph state can be written from outside the graph (LangGraph's `update_state`, or a server's thread state
- * endpoint), so code, trigger and router loads read back from it are checked as model loads: only skills the model
- * may load are restored, and a forged entry cannot open a gate. Input triggers replay from the messages and the router
- * runs again on each turn's input; load `manual` skills from your own code each turn, and a `tool_called` trigger
- * fires again on its next qualifying call.
+ * endpoint). Without `trustState` only model loads are restored from it; everything else is re-derived from facts a
+ * forger cannot fake: input triggers replay from the messages, and the router runs again over the user messages
+ * (see `rederive`). A `tool_called` trigger load is not restored, so the tools it gates stay closed. Code loads
+ * (`via: manual`) are always checked as model loads: load `manual` skills from your own code each turn.
  */
-function asModelLoads(state: SessionState): SessionState {
-  const gated = new Set(["manual", "trigger", "router"]);
-  return { ...state, loaded: state.loaded.map((e) => (gated.has(e.via) ? { ...e, via: "model" } : e)) };
+function untrusted(_registry: SkillRegistry, state: SessionState, trustState: boolean): SessionState {
+  // `sent` only counts tokens and is recomputed when the messages replay, so untrusted state does not supply it.
+  const { sent: _sent, ...rest } = state;
+  return {
+    ...(trustState ? state : rest),
+    loaded: state.loaded.map((e) =>
+      e.via === "manual" || (!trustState && (e.via === "trigger" || e.via === "router")) ? { ...e, via: "model" } : e,
+    ),
+  };
+}
+
+/**
+ * Without `trustState`, router picks are not read from graph state: run the router again over every user message,
+ * in order (inputs are deduplicated, so each runs once per rebuilt session), so picks from earlier turns come back.
+ */
+async function rederive(
+  registry: SkillRegistry,
+  session: Session,
+  messages: readonly unknown[],
+  trustState: boolean,
+): Promise<Session> {
+  if (trustState || registry.options.router === undefined) return session;
+  for (const input of humanTexts(messages)) await session.prepare(input);
+  return session;
 }
 
 /**
  * The session a tool call runs in: graph state up to, not including, the AI message that made the call. Its
  * siblings (parallel calls) apply their own updates through the reducer, and the call itself is the live one.
  */
-function callSession(registry: SkillRegistry, runtime: Runtime): Session {
+async function callSession(registry: SkillRegistry, runtime: Runtime, trustState: boolean): Promise<Session> {
   const state = (runtime.state ?? {}) as GraphState;
   const messages = state.messages ?? [];
   const id = runtime.toolCallId;
   const at = messages.findLastIndex((m) =>
     ((m as { tool_calls?: Array<{ id?: string }> }).tool_calls ?? []).some((c) => c.id === id),
   );
-  return sessionFrom(registry, { ...state, messages: at >= 0 ? messages.slice(0, at) : messages }, SKILLS_KEY);
+  const prior = at >= 0 ? messages.slice(0, at) : messages;
+  const session = sessionFrom(registry, { ...state, messages: prior }, SKILLS_KEY, trustState);
+  return rederive(registry, session, prior, trustState);
 }
 
 const NATIVE = Symbol.for("viewportai.context.langgraph.runtime");
@@ -180,6 +211,13 @@ interface GraphState {
 export interface LangGraphSkillsOptions {
   /** Middleware name, unique per agent. Default `ViewportSkills`. */
   name?: string;
+  /**
+   * Restore trigger and router loads from graph state. Turn it on only when clients cannot write thread state (no
+   * thread state endpoint exposed to them): otherwise a forged `_skills` entry would open a gate. Off by default,
+   * input triggers replay from the messages, the router runs again over the user messages in every model and tool
+   * call, and a `tool_called` trigger load is not restored, so the tools it gates are not usable after its call.
+   */
+  trustState?: boolean;
 }
 
 /**
@@ -199,11 +237,12 @@ export interface LangGraphSkillsOptions {
  *     await agent.invoke({ messages: [{ role: "user", content: "Refund A-1001" }] }, { configurable: { thread_id } });
  */
 export function withSkills(registry: SkillRegistry, options: LangGraphSkillsOptions = {}) {
+  const trust = options.trustState ?? false;
   const template = registry.session();
   const managed = new Set(template.tools.map((t) => t.name));
   const tools = template.tools.map((t) => {
     const own = registry.tools.get(t.name);
-    return own ? registryTool(registry, t.name, own) : builtinTool(registry, t);
+    return own ? registryTool(registry, t.name, own, trust) : builtinTool(registry, t, trust);
   });
 
   return createMiddleware({
@@ -214,14 +253,20 @@ export function withSkills(registry: SkillRegistry, options: LangGraphSkillsOpti
       const s = state as GraphState;
       const input = lastHumanText(s.messages ?? []);
       if (input === undefined) return undefined;
-      const session = sessionFrom(registry, s, SKILLS_KEY);
+      const session = sessionFrom(registry, s, SKILLS_KEY, trust);
       const before = session.state;
       await session.prepare(input);
       const delta = skillsDelta(before, session);
       return delta ? ({ [SKILLS_KEY]: delta } as never) : undefined;
     },
     wrapModelCall: async (request, handler) => {
-      const session = sessionFrom(registry, request.state as GraphState, SKILLS_KEY);
+      const state = request.state as GraphState;
+      const session = await rederive(
+        registry,
+        sessionFrom(registry, state, SKILLS_KEY, trust),
+        state.messages ?? request.messages,
+        trust,
+      );
       const prompt = session.prompt(undefined, { messages: request.messages });
       const order = new Map(prompt.toolNames.map((n, i) => [n, i]));
       const byName = (t: unknown) => (t as { name?: string }).name ?? "";
@@ -292,10 +337,10 @@ function reply(
   return delta ? new Command({ update: { [SKILLS_KEY]: delta, messages: [message] } }) : message;
 }
 
-function builtinTool(registry: SkillRegistry, t: Tool) {
+function builtinTool(registry: SkillRegistry, t: Tool, trust: boolean) {
   return lcTool(
     async (input: Record<string, unknown>, runtime: Runtime) => {
-      const session = callSession(registry, runtime);
+      const session = await callSession(registry, runtime, trust);
       const before = session.state;
       const r = await session.call(t.name, input, {
         ...(runtime.toolCallId !== undefined && { callId: runtime.toolCallId }),
@@ -307,10 +352,10 @@ function builtinTool(registry: SkillRegistry, t: Tool) {
   );
 }
 
-function registryTool(registry: SkillRegistry, name: string, own: Tool) {
+function registryTool(registry: SkillRegistry, name: string, own: Tool, trust: boolean) {
   const original = ORIGINAL.get(own);
   const run = async (input: unknown, runtime: Runtime) => {
-    const session = callSession(registry, runtime);
+    const session = await callSession(registry, runtime, trust);
     const before = session.state;
     const tool = session.tools.find((x) => x.name === name) as Tool;
     let value: unknown;
@@ -333,18 +378,35 @@ function registryTool(registry: SkillRegistry, name: string, own: Tool) {
 
 function lastHumanText(messages: readonly unknown[]): string | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i] as { type?: string; role?: string; content?: unknown; _getType?: () => string };
-    const type = m.type ?? (typeof m._getType === "function" ? m._getType() : undefined) ?? m.role;
-    if (type !== "human" && type !== "user") continue;
-    if (typeof m.content === "string") return m.content;
-    if (Array.isArray(m.content)) {
-      const text = m.content
-        .filter((p): p is { type: "text"; text: string } => (p as { type?: string }).type === "text")
-        .map((p) => p.text)
-        .join("\n");
-      return text || undefined;
-    }
-    return undefined;
+    const m = messages[i] as { type?: string; role?: string };
+    if (isHuman(m)) return humanText(m);
+  }
+  return undefined;
+}
+
+/** Every user message's text, in order. */
+function humanTexts(messages: readonly unknown[]): string[] {
+  return messages.flatMap((m) => {
+    const text = isHuman(m) ? humanText(m) : undefined;
+    return text === undefined ? [] : [text];
+  });
+}
+
+function isHuman(message: unknown): boolean {
+  const m = message as { type?: string; role?: string; _getType?: () => string };
+  const type = m.type ?? (typeof m._getType === "function" ? m._getType() : undefined) ?? m.role;
+  return type === "human" || type === "user";
+}
+
+function humanText(message: unknown): string | undefined {
+  const m = message as { content?: unknown };
+  if (typeof m.content === "string") return m.content;
+  if (Array.isArray(m.content)) {
+    const text = m.content
+      .filter((p): p is { type: "text"; text: string } => (p as { type?: string }).type === "text")
+      .map((p) => p.text)
+      .join("\n");
+    return text || undefined;
   }
   return undefined;
 }

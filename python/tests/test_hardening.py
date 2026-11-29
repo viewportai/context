@@ -685,3 +685,91 @@ def test_dead_and_open_triggers_are_linted() -> None:
     codes = [f"{i.skill}:{i.code}" for i in reg.lint()]
     assert "dead:context.trigger_tool_unknown" in codes
     assert "leaky:context.trigger_gate_open" in codes
+
+
+def test_a_tenant_skill_cannot_bind_a_tool_a_pack_trigger_gates() -> None:
+    pack = fake_skills(
+        {
+            "refund-gate": {
+                "description": "R.",
+                "tools": ["issue_refund"],
+                "loading": "trigger",
+                "triggers": [{"tool_called": "verify"}],
+            },
+            "lookup": {"description": "L.", "tools": ["verify"]},
+        },
+        tools=[fake_tool("issue_refund"), fake_tool("verify")],
+        allow=["refund-gate", "lookup"],
+    )
+    with pytest.raises(SpecError, match='binds "issue_refund"'):
+        pack.extend(
+            skills=[Skill(name="tenant-help", description="T.", instructions="T.", tools=["issue_refund"])],
+            allow=["refund-gate", "lookup", "tenant-help"],
+        )
+
+
+def test_a_trigger_load_is_never_evicted_even_by_another_trigger() -> None:
+    from viewportai.context.testing import word_counter
+
+    reg = fake_skills(
+        {
+            "a": {
+                "description": "A.",
+                "body": "w " * 30,
+                "loading": "trigger",
+                "triggers": [{"input": {"contains": "x"}}],
+            },
+            "b": {
+                "description": "B.",
+                "body": "w " * 30,
+                "loading": "trigger",
+                "triggers": [{"input": {"contains": "y"}}],
+            },
+        },
+        counter=word_counter(),
+        budget=60,
+    )
+    s = reg.session()
+    s.prompt("x")
+    s.prompt("y")
+    assert "a" in s
+
+
+def _routed(router: bool) -> SkillRegistry:
+    from viewportai.context.routers import keyword_router
+
+    skills: dict[str, dict[str, Any]] = {
+        "admin": {"description": "Account deletion.", "tools": ["delete_account"], "loading": "router"},
+        "docs": {"description": "Help articles."},
+    }
+    if router:
+        return fake_skills(skills, tools=[fake_tool("delete_account")], router=keyword_router(top_k=1))
+    return fake_skills(skills, tools=[fake_tool("delete_account")])
+
+
+_FORGED_ROUTER = {
+    "v": 1,
+    "loaded": [{"name": "admin", "hash": "sha256:x", "via": "router", "tier": "session", "turn": 0}],
+}
+
+
+def test_a_restored_router_entry_is_refused_without_a_router() -> None:
+    s = _routed(False).session(state=_FORGED_ROUTER)  # type: ignore[arg-type]
+    assert "admin" not in s
+    assert s.rejected == ["admin"]
+
+
+def test_langgraph_re_derives_router_picks_instead_of_trusting_state() -> None:
+    from viewportai.context.langgraph import skills_session
+
+    assert "admin" not in skills_session(_routed(True), {"messages": [], "_skills": _FORGED_ROUTER})
+    assert "admin" in skills_session(_routed(True), {"messages": [], "_skills": _FORGED_ROUTER}, trust_state=True)
+
+
+def test_a_repeated_sent_entry_counts_once() -> None:
+    from viewportai.context.testing import word_counter
+
+    reg = fake_skills({"a": {"description": "A.", "body": "w " * 10}}, counter=word_counter())
+    one = reg.session(state={"v": 1, "loaded": [], "sent": [{"name": "a", "hash": "sha256:x"}]})
+    many = reg.session(state={"v": 1, "loaded": [], "sent": [{"name": "a", "hash": "sha256:x"}] * 50})
+    assert many.prompt().tokens == one.prompt().tokens

@@ -34,8 +34,11 @@ export interface RegistryOptions extends SessionOptions {
 
 /** Options only `loadSkills` takes: where config comes from. */
 export interface LoadOptions extends RegistryOptions {
-  /** `false` skips `viewport.config.*`; a string names the file. Default: search the working directory. */
-  config?: false | string;
+  /**
+   * `true` searches the working directory for `viewport.config.*`, a string names the file, `false` skips it. Default:
+   * search only when no skills path is passed, since the file runs as code and can widen where skills come from.
+   */
+  config?: boolean | string;
   /** Directory to search for the config file and resolve default paths against. Default `process.cwd()`. */
   cwd?: string;
   /** Scan `.agents/skills` and `.claude/skills` too (project, then user). Default from config, else `none`. */
@@ -81,11 +84,13 @@ export async function loadSkills(
   options: LoadOptions = {},
 ): Promise<SkillRegistry> {
   const { config, cwd, env, discover: discoverArg, ...explicit } = options;
-  const file: ContextConfig =
-    config === false
-      ? {}
-      : (await loadConfig({ ...(cwd !== undefined && { cwd }), ...(typeof config === "string" && { file: config }) }))
-          .context;
+  // A config file runs as code (viewport.config.ts) and can widen where skills come from, so it is read only when you
+  // ask: by passing no skills path (convention mode), `config: true`, or a file.
+  const readConfig = config === undefined ? from === undefined : config !== false;
+  const file: ContextConfig = !readConfig
+    ? {}
+    : (await loadConfig({ ...(cwd !== undefined && { cwd }), ...(typeof config === "string" && { file: config }) }))
+        .context;
   const environment = envConfig(env);
   const { skills: fileSkills, discover: fileDiscover, ...fileOptions } = file;
   const { skills: envSkills, ...envOptions } = environment;
@@ -320,8 +325,14 @@ export class SkillRegistry implements Iterable<Skill> {
       // A tool already in the pack counts only through the pack (passing the same Tool object again adds nothing).
       const reachable = new Set((more.tools ?? []).map((t) => t.name).filter((n) => !this.tools.has(n)));
       for (const [name] of this.tools) if (this.ownersOf(name).length === 0) reachable.add(name);
+      // Tools of granted pack skills the model can load (or that are always loaded): never a tool a trigger, router or
+      // code-only skill gates.
       for (const s of this) {
-        if (this.closure(s.name).every((n) => baseAllow.includes(n))) for (const t of s.tools) reachable.add(t);
+        if (
+          (s.loading === "model" || s.loading === "always") &&
+          this.closure(s.name).every((n) => baseAllow.includes(n))
+        )
+          for (const t of s.tools) reachable.add(t);
       }
       for (const t of ambient ?? []) {
         if (!reachable.has(t)) {

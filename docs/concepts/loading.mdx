@@ -72,7 +72,7 @@ One limit: an `unload()` from code is not in the transcript, so a session rebuil
 model's original `load_skill` and loads the skill again, even with `state` passed. If your host unloads skills, persist
 the session's `state` and rebuild from it without replaying the messages, or unload again after rebuilding.
 
-Saved state is checked when it is restored: a model or router load of a skill the model may not load, or a trigger
+Saved state is checked when it is restored: a model load of a skill the model may not load, a router load of a skill no configured router may pick, or a trigger
 load of a skill that is not a trigger skill, is refused and listed in `session.rejected`. Code loads (`via: manual`)
 are your own decision and are kept, so never let a client write the state you pass in: the LangGraph adapter keeps it
 under a private graph key for exactly that reason. The registry holds no per-conversation state, so one registry

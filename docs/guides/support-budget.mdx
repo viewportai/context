@@ -25,8 +25,8 @@ time: a skill's instructions and its tools must agree.
 ## A load that does not fit
 
 Loads are checked before anything changes. By default the lowest-priority, least recently loaded skills that the
-model, a router or a trigger loaded are unloaded to make room, and listed in `evicted`; a model load evicts only other
-model loads, never a trigger or router load (policy the model must not strip). Their tools unbind at once; the
+model loaded are unloaded to make room, and listed in `evicted`; a router or trigger load is policy and is never
+evicted. Their tools unbind at once; the
 instructions of a skill the model loaded stay in the transcript and stay counted, and evicting it frees only its tool
 schemas. Skills loaded from code are never evicted.
 

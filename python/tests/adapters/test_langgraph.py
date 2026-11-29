@@ -201,3 +201,100 @@ def test_code_loads_read_back_from_graph_state_are_checked_as_model_loads() -> N
     s = skills_session(reg, {"messages": [], "_skills": {"v": 1, "loaded": [entry("override"), entry("docs")]}})
     assert s.loaded_names == ["docs"]
     assert not s.is_bound("admin_wipe")
+
+
+def _gated(verified: bool) -> Any:
+    from viewportai.core import Tool
+
+    from viewportai.context import SkillRegistry
+    from viewportai.context.routers import keyword_router
+
+    async def verify(args: dict[str, Any]) -> dict[str, bool]:
+        return {"verified": verified}
+
+    async def refund(args: dict[str, Any]) -> str:
+        return "refunded"
+
+    async def track(args: dict[str, Any]) -> str:
+        return "in transit"
+
+    return SkillRegistry(
+        [
+            {"name": "identity", "description": "Identity.", "instructions": "Verify.", "tools": ["verify_identity"]},
+            {
+                "name": "refund-gate",
+                "description": "Refunds after verification.",
+                "instructions": "Refund.",
+                "tools": ["issue_refund"],
+                "loading": "trigger",
+                "triggers": [{"tool_called": "verify_identity", "result": {"verified": True}}],
+            },
+            {
+                "name": "tracking",
+                "description": "Carriers and tracking for shipments.",
+                "instructions": "Track.",
+                "tools": ["track"],
+                "loading": "router",
+            },
+        ],
+        tools=[
+            Tool(name="verify_identity", input_schema={"type": "object"}, execute=verify),
+            Tool(name="issue_refund", input_schema={"type": "object"}, execute=refund),
+            Tool(name="track", input_schema={"type": "object"}, execute=track),
+        ],
+        router=keyword_router(top_k=1),
+    )
+
+
+async def test_a_router_skill_the_router_picked_reaches_the_model() -> None:
+    model = scripted_model(script(call("track"), say("Done.")))
+    agent = create_agent(model, tools=[], middleware=[with_skills(_gated(True))])
+    out = await agent.ainvoke(user("where are my shipments, tracking please"))
+    assert "track" in names(model, 0)
+    assert next(m for m in out["messages"] if getattr(m, "name", None) == "track").content == "in transit"
+
+
+async def test_a_tool_called_gate_opens_only_with_trust_state_and_a_verified_result() -> None:
+    async def run(verified: bool, trust: bool) -> str:
+        model = scripted_model(script(load("identity"), call("verify_identity"), call("issue_refund"), say("Done.")))
+        agent = create_agent(
+            model, tools=[], middleware=[with_skills(_gated(verified), trust_state=trust)], checkpointer=InMemorySaver()
+        )
+        out = await agent.ainvoke(user("refund please"), {"configurable": {"thread_id": f"g-{verified}-{trust}"}})
+        return str(next(m for m in out["messages"] if getattr(m, "name", None) == "issue_refund").content)
+
+    assert await run(True, True) == "refunded"
+    assert await run(False, True) != "refunded"
+    assert await run(True, False) != "refunded"
+
+
+async def test_a_skill_the_router_picked_on_an_earlier_turn_is_kept() -> None:
+    from viewportai.core import Tool
+
+    from viewportai.context import SkillRegistry
+    from viewportai.context.routers import keyword_router
+
+    async def refund(args: dict[str, Any]) -> str:
+        return "refunded"
+
+    reg = SkillRegistry(
+        [
+            {
+                "name": "refunds",
+                "description": "Refund damaged orders, money back.",
+                "instructions": "Refund.",
+                "tools": ["issue_refund"],
+                "loading": "router",
+            },
+            {"name": "docs", "description": "Help articles.", "instructions": "Docs."},
+        ],
+        tools=[Tool(name="issue_refund", input_schema={"type": "object"}, execute=refund)],
+        router=keyword_router(top_k=1),
+    )
+    model = scripted_model(script(say("What amount?"), call("issue_refund"), say("Done.")))
+    agent = create_agent(model, tools=[], middleware=[with_skills(reg)], checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "turns"}}
+    await agent.ainvoke(user("refund my damaged order, money back"), config)
+    out = await agent.ainvoke(user("42 dollars"), config)
+    assert "issue_refund" in names(model, 1)
+    assert next(m for m in out["messages"] if getattr(m, "name", None) == "issue_refund").content == "refunded"

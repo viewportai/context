@@ -768,3 +768,92 @@ describe("release review round 9", () => {
     expect(codes).toContain("leaky:context.trigger_gate_open");
   });
 });
+
+describe("release review round 10", () => {
+  it("does not let a tenant skill bind a tool a pack trigger skill gates", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const pack = fakeSkills(
+      {
+        "refund-gate": {
+          description: "R.",
+          tools: ["issue_refund"],
+          loading: "trigger",
+          triggers: [{ tool_called: "verify" }],
+        },
+        lookup: { description: "L.", tools: ["verify"] },
+      },
+      { tools: [fakeTool("issue_refund"), fakeTool("verify")], allow: ["refund-gate", "lookup"] },
+    );
+    expect(() =>
+      pack.extend(
+        { skills: [{ name: "tenant-help", description: "T.", instructions: "T.", tools: ["issue_refund"] }] },
+        { allow: ["refund-gate", "lookup", "tenant-help"] },
+      ),
+    ).toThrow(/binds "issue_refund"/);
+  });
+
+  it("never evicts a trigger load, even for another trigger load", async () => {
+    const { fakeSkills, wordCounter } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        a: { description: "A.", body: "w ".repeat(30), loading: "trigger", triggers: [{ input: { contains: "x" } }] },
+        b: { description: "B.", body: "w ".repeat(30), loading: "trigger", triggers: [{ input: { contains: "y" } }] },
+      },
+      { counter: wordCounter(), budget: 60 },
+    );
+    const s = reg.session();
+    s.prompt("x");
+    s.prompt("y");
+    expect(s.has("a")).toBe(true);
+  });
+});
+
+describe("release review round 11", () => {
+  const reg = async (router?: boolean) => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const { keywordRouter } = await import("../src/index.js");
+    return fakeSkills(
+      {
+        admin: { description: "Account deletion.", tools: ["delete_account"], loading: "router" },
+        docs: { description: "Help articles." },
+      },
+      { tools: [fakeTool("delete_account")], ...(router && { router: keywordRouter({ topK: 1 }) }) },
+    );
+  };
+  const forged = { v: 1, loaded: [{ name: "admin", hash: "sha256:x", via: "router", tier: "session", turn: 0 }] };
+
+  it("refuses a restored router entry when no router is configured", async () => {
+    const s = (await reg()).session({ state: forged as never });
+    expect(s.has("admin")).toBe(false);
+    expect(s.rejected).toEqual(["admin"]);
+  });
+
+  it("re-derives router picks in LangGraph instead of trusting graph state", async () => {
+    const { skillsSession } = await import("../src/langgraph/index.js");
+    const s = skillsSession(await reg(true), { messages: [], _skills: forged } as never);
+    expect(s.has("admin")).toBe(false);
+    expect(
+      skillsSession(await reg(true), { messages: [], _skills: forged } as never, { trustState: true }).has("admin"),
+    ).toBe(true);
+  });
+
+  it("does not apply a load whose call was already aborted", async () => {
+    const s = (await reg()).session();
+    const controller = new AbortController();
+    controller.abort();
+    await s.call("load_skill", { name: "docs" }, { signal: controller.signal });
+    expect(s.has("docs")).toBe(false);
+  });
+});
+
+describe("release review round 12", () => {
+  it("counts a repeated sent entry once", async () => {
+    const { fakeSkills, wordCounter } = await import("../src/testing/index.js");
+    const reg = fakeSkills({ a: { description: "A.", body: "w ".repeat(10) } }, { counter: wordCounter() });
+    const one = reg.session({ state: { v: 1, loaded: [], sent: [{ name: "a", hash: "sha256:x" }] } });
+    const many = reg.session({
+      state: { v: 1, loaded: [], sent: Array.from({ length: 50 }, () => ({ name: "a", hash: "sha256:x" })) },
+    });
+    expect(many.prompt().tokens).toBe(one.prompt().tokens);
+  });
+});

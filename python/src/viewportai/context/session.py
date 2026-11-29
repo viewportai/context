@@ -72,7 +72,8 @@ Placement = Literal["static", "session", "transcript"]
 RESOURCE_CAP: Final = 8_000
 """Default cap, in tokens, for one ``read_skill_resource`` result. Override with ``budget.sections["resources"]``."""
 
-_EVICTABLE: Final[frozenset[str]] = frozenset({"model", "router", "trigger"})
+_EVICTABLE: Final[frozenset[str]] = frozenset({"model"})
+"""Only model loads give way under budget pressure: a router or trigger load is policy and is never evicted."""
 _RESULT_SLOT: Final = "viewportai.context.result"
 
 
@@ -261,10 +262,14 @@ class _Usage:
 class _Slot:
     """Carries the structured result of a built-in tool call out of its ``execute``."""
 
-    __slots__ = ("result",)
+    __slots__ = ("applied", "events", "result")
 
     def __init__(self) -> None:
         self.result: ToolResult | None = None
+        self.applied: ToolResult | None = None
+        """A load ``dispatch`` already applied; ``execute`` returns it instead of loading again."""
+        self.events: list[Any] = []
+        """That load's events, published inside core's recording so they keep the call as their parent."""
 
 
 _PLANS: WeakKeyDictionary[SkillRegistry, _Plan] = WeakKeyDictionary()
@@ -498,6 +503,8 @@ class Session:
         self._plan = _plan_for(self.registry)
         self._entries: list[_Entry] = []
         self._sent: list[_Entry] = []
+        self._held: list[Any] | None = None
+        """Events of a load applied early in ``dispatch``, published later inside core's recording of the call."""
         """Transcript-tier entries no longer loaded: their instructions were sent and stay in the conversation."""
         self._names: set[str] = {e.name for e in self._plan.statics}
         self._called: dict[str, None] = {}
@@ -768,6 +775,15 @@ class Session:
             hint = did_you_mean(tool, self.visible_tool_names)
             return _fail("context.tool_unknown", f'There is no tool named "{tool}".{suggest(hint)}')
         slot = _Slot()
+        if tool == self.options.tool_name:
+            # A load changes state here, synchronously, before anything is awaited: parallel calls from one model
+            # message then apply in call order whatever core awaits inside its tool wrapper.
+            with self._lock:
+                self._held = []
+                try:
+                    slot.applied = self._call_load(dict(args or {}))
+                finally:
+                    slot.events, self._held = self._held, None
         ctx = ToolContext(
             call_id=call_id,
             sink=sink if sink is not None else self.options.sink,
@@ -932,9 +948,14 @@ class Session:
         for c in state.get("called") or ():
             self._called[c] = None
         # Instructions already in the transcript stay counted; their content is recounted with this session's counter.
+        # Each skill and content digest counts once: a repeated entry cannot inflate the budget.
+        seen: set[tuple[str, str]] = set()
         for sent in state.get("sent") or ():
-            if sent["name"] in self.registry:
-                self._sent.append(self._entry(self.registry.get(sent["name"]), "model", "transcript", 0, sent["hash"]))
+            key = (sent["name"], sent["hash"])
+            if key in seen or sent["name"] not in self.registry:
+                continue
+            seen.add(key)
+            self._sent.append(self._entry(self.registry.get(sent["name"]), "model", "transcript", 0, sent["hash"]))
         self._commit(entries)
         # `called` is a record, never a gate: tool_called triggers are judged on each live call (and its result), so
         # a restored list neither opens a trigger nor keeps one from firing on the next successful call.
@@ -951,7 +972,7 @@ class Session:
         if via == "model":
             return e["name"] in self._plan.loadable_set
         if via == "router":
-            return any(s.name == e["name"] for s in self._plan.routable)
+            return self.options.router is not None and any(s.name == e["name"] for s in self._plan.routable)
         if via == "trigger":
             return any(t.name == e["name"] for t in self._plan.trigger_skills)
         return bool(via == "manual")
@@ -1045,13 +1066,9 @@ class Session:
                 order = [
                     e.name
                     for _, e in sorted(
-                        # A model load evicts only other model loads: a trigger or router load is policy the model
-                        # must not strip.
-                        (
-                            (i, e)
-                            for i, e in enumerate(kept)
-                            if e.via in _EVICTABLE and (via != "model" or e.via == "model") and e.name not in protect
-                        ),
+                        # Only model loads give way (_EVICTABLE): a trigger or router load is policy and is never
+                        # evicted.
+                        ((i, e) for i, e in enumerate(kept) if e.via in _EVICTABLE and e.name not in protect),
                         key=lambda p: (reg.get(p[1].name).priority, p[0]),
                     )
                 ]
@@ -1091,17 +1108,16 @@ class Session:
             plan = self._plan
             if emit_events:
                 for ev in evicted:
-                    publish(self.options, skill_unload_event(ev, "evicted"))
+                    self._emit(skill_unload_event(ev, "evicted"))
                 for e in added:
                     if e.name == name:
                         continue
                     tools = tools_of.get(e.name, [])
                     tokens = e.tokens + (0 if allowed else sum(plan.tool_tokens(t) for t in tools))
-                    publish(
-                        self.options,
+                    self._emit(
                         skill_load_event(
                             skill=e.name, tools=tools, tokens=tokens, via="requires", status="loaded", hash=e.hash
-                        ),
+                        )
                     )
             own = tools_of.get(name, [])
             own_entry = next((e for e in added if e.name == name), None)
@@ -1179,8 +1195,7 @@ class Session:
         else:
             tokens, tools, hash_ = result.tokens, (), ""
         if emit_events:
-            publish(
-                self.options,
+            self._emit(
                 skill_load_event(
                     skill=result.skill,
                     tools=tools,
@@ -1189,9 +1204,16 @@ class Session:
                     status=result.status,
                     hash=hash_,
                     evicted=result.evicted,
-                ),
+                )
             )
         return result
+
+    def _emit(self, event: Any) -> None:  # noqa: ANN401 - a Context event mapping
+        """Publish a load event, or hold it while ``dispatch`` applies a load early (see ``_held``)."""
+        if self._held is not None:
+            self._held.append(event)
+        else:
+            publish(self.options, event)
 
     def _call_load(self, args: Mapping[str, Any]) -> ToolResult:
         name = args.get("name")
@@ -1325,13 +1347,19 @@ class Session:
         async def execute(args: object, ctx: ToolContext | None) -> str:
             # The state change of a load happens synchronously here, before anything is awaited.
             given = cast("dict[str, Any]", args) if isinstance(args, dict) else {}
+            slot = ctx.attributes.get(_RESULT_SLOT) if ctx is not None else None
+            early = slot if isinstance(slot, _Slot) and slot.applied is not None else None
+            if early is not None:
+                for event in early.events:
+                    publish(self.options, event)
             if name == RESOURCE_TOOL:
                 result = await self._call_resource(given)
             elif name == SEARCH_TOOL:
                 result = self._call_search(given)
+            elif early is not None and early.applied is not None:
+                result = early.applied
             else:
                 result = self._call_load(given)
-            slot = ctx.attributes.get(_RESULT_SLOT) if ctx is not None else None
             if isinstance(slot, _Slot):
                 slot.result = result
             return result.content

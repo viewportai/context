@@ -307,3 +307,103 @@ describe("langgraph: reducer and custom graphs", () => {
     expect((await g2.invoke({})).skills?.loaded.map((e) => e.name)).toEqual(["refunds"]);
   });
 });
+
+describe("langgraph: router and trigger skills", () => {
+  const gated = (verify: () => unknown) =>
+    new SkillRegistry(
+      [
+        defineSkill({
+          name: "identity",
+          description: "Identity.",
+          instructions: "Verify.",
+          tools: ["verify_identity"],
+        }),
+        defineSkill({
+          name: "refund-gate",
+          description: "Refunds after verification.",
+          instructions: "Refund.",
+          tools: ["issue_refund"],
+          loading: "trigger",
+          triggers: [{ tool_called: "verify_identity", result: { verified: true } }],
+        }),
+        defineSkill({
+          name: "tracking",
+          description: "Carriers and tracking for shipments.",
+          instructions: "Track.",
+          tools: ["track"],
+          loading: "router",
+        }),
+      ],
+      {
+        tools: [
+          { name: "verify_identity", input_schema: { type: "object" }, execute: async () => verify() },
+          { name: "issue_refund", input_schema: { type: "object" }, execute: async () => "refunded" },
+          { name: "track", input_schema: { type: "object" }, execute: async () => "in transit" },
+        ],
+        router: keywordRouter({ topK: 1 }),
+      },
+    );
+  const run = async (reg: SkillRegistry, trustState?: boolean) => {
+    const model = scriptedModel(
+      script(load("identity"), call("verify_identity", {}), call("issue_refund", {}), say("Done.")),
+    );
+    const agent = createAgent({
+      model,
+      tools: [],
+      middleware: [withSkills(reg, trustState === undefined ? {} : { trustState })],
+      checkpointer: new MemorySaver(),
+    });
+    const out = await agent.invoke(user("refund please"), cfg());
+    return { model, out };
+  };
+
+  it("keeps a loading: router skill the router picked for the model", async () => {
+    const model = scriptedModel(script(call("track", {}), say("Done.")));
+    const agent = createAgent({ model, tools: [], middleware: [withSkills(gated(() => ({})))] });
+    const out = await agent.invoke(user("where are my shipments, tracking please"));
+    expect(toolNames(model, 0)).toContain("track");
+    expect(out.messages.find((m) => m.name === "track")?.content).toBe("in transit");
+  });
+
+  it("opens a tool_called gate only with trustState, and never on a failed verification", async () => {
+    const trusted = await run(
+      gated(() => ({ verified: true })),
+      true,
+    );
+    expect(trusted.out.messages.find((m) => m.name === "issue_refund")?.content).toBe("refunded");
+    const denied = await run(
+      gated(() => ({ verified: false })),
+      true,
+    );
+    expect(denied.out.messages.find((m) => m.name === "issue_refund")?.content).not.toBe("refunded");
+    const untrusted = await run(gated(() => ({ verified: true })));
+    expect(untrusted.out.messages.find((m) => m.name === "issue_refund")?.content).not.toBe("refunded");
+  });
+});
+
+describe("langgraph: router picks across turns", () => {
+  it("keeps a skill the router picked on an earlier turn", async () => {
+    const reg = new SkillRegistry(
+      [
+        defineSkill({
+          name: "refunds",
+          description: "Refund damaged orders, money back.",
+          instructions: "Refund.",
+          tools: ["issue_refund"],
+          loading: "router",
+        }),
+        defineSkill({ name: "docs", description: "Help articles.", instructions: "Docs." }),
+      ],
+      {
+        tools: [{ name: "issue_refund", input_schema: { type: "object" }, execute: async () => "refunded" }],
+        router: keywordRouter({ topK: 1 }),
+      },
+    );
+    const model = scriptedModel(script(say("What amount?"), call("issue_refund", {}), say("Done.")));
+    const agent = createAgent({ model, tools: [], middleware: [withSkills(reg)], checkpointer: new MemorySaver() });
+    await agent.invoke(user("refund my damaged order, money back"), cfg("turns"));
+    const out = await agent.invoke(user("42 dollars"), cfg("turns"));
+    expect(toolNames(model, 1)).toContain("issue_refund");
+    expect(out.messages.find((m) => m.name === "issue_refund")?.content).toBe("refunded");
+  });
+});

@@ -37,9 +37,10 @@ These are known and accepted for 0.1. None lets a skill outside a session's `all
 - **Saved state is trusted inside the grant.** Whoever can write a session's saved state (`state=`, LangGraph graph
   state through `update_state` or a server's thread state endpoint) can load any skill inside the session's `allow`,
   including a trigger skill before its trigger fires. Keep state on the server. The LangGraph adapter treats graph
-  state as client-writable: code, trigger and router loads read back from it are checked as model loads, so a forged
-  entry cannot load a `manual`, trigger or router skill (input triggers replay from the messages, and the router runs
-  again on each turn's input).
+  state as client-writable: without `trustState` only model loads are restored from it. Input triggers replay from the
+  messages and the router runs again over the user messages, so a forged entry cannot load a `manual`, router or
+  trigger skill, and untrusted state cannot supply `sent` (repeated `sent` entries count once anywhere). A restored
+  router entry is refused when no router is configured.
 - **Resource reads check, then read.** `read_skill_resource` resolves the path, checks it stays inside the skill and
   is a regular file under 1 MiB, then reads it by path. Someone with write access to the skills folder could swap in
   a symlink between the two steps. Opening once and checking the open file is planned for 0.2.
@@ -54,5 +55,7 @@ These are known and accepted for 0.1. None lets a skill outside a session's `all
 - **Discovery widens where skills come from.** With `discover: "agents"` in the config, skills are also read from
   `<cwd>/.agents/skills`, `<cwd>/.claude/skills`, `~/.agents/skills` and `~/.claude/skills`. Without an `allow` list, any skill there can bind registry tools.
   Set `allow` whenever discovery is on, and do it if your agent can write the working directory.
-- **The config file runs as code.** `loadSkills` imports `viewport.config.*` (and Python reads `pyproject.toml`) from
-  the working directory, even when you pass a skills path. Keep that directory under your control.
+- **The config file runs as code.** Without a skills path, `loadSkills()` imports `viewport.config.*` (and Python
+  `load_skills()` reads `pyproject.toml`) from the working directory, and so does the CLI when you run it without a
+  skills directory (`viewport-context lint`). Passing a path reads no config file unless you set `config`. Keep that
+  directory under your control when you rely on the config file.

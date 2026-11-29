@@ -499,8 +499,8 @@ On `load()`, the same budget applies before anything changes. Policy `on_over_bu
   tokens; 180 are free. Unload billing (300 tokens) first."). A load costs the skill's instructions plus the schemas
   of tools it newly binds (3.6 says what is counted).
 - `"evict"`: unload the lowest-priority, least-recently-loaded `model`/`router`/`trigger` skills until it fits; report
-  them in `evicted`. Tools of evicted skills unbind at once (amended 2026-11-29; a model load evicts only other model
-  loads). A skill the model loaded stays in the
+  them in `evicted`. Tools of evicted skills unbind at once. Amended 2026-11-29: only `model` loads are evictable; a
+  `router` or `trigger` load is policy and is never evicted. A skill the model loaded stays in the
   transcript (we cannot un-send it); eviction frees the tool schemas and the `session` tier, and the budget counts
   what Context will send next.
 
@@ -1155,6 +1155,18 @@ Read from the installed SDKs' type definitions and source, and tested against th
   be `model` skills, so a model load cannot pull in a trigger skill through `requires`. Pinned by
   `tool-called-trigger-checks-result` and the skills vectors `trigger-tool-called-with-result` and
   `trigger-result-without-tool`.
+- **LangGraph state, router picks and tenants (rounds 10 and 11).** Checking every trigger and router entry in
+  LangGraph graph state as a model load broke router and trigger skills there; restoring router entries instead let a
+  forged entry load a router skill no router would pick. The rule now: without `trustState` (`trust_state`) only
+  model loads are restored from graph state, and the rest is re-derived from facts a forger cannot fake (input
+  triggers replay from the messages, the router runs again over the user messages in every model and tool call, so a
+  pick from an earlier turn comes back); a
+  `tool_called` trigger load is restored only with `trustState`, for hosts whose thread state clients cannot write.
+  Core refuses a restored router entry when no router is configured. Only `model` loads are evictable. Under a pack grant, a tenant skill binds only tools of
+  granted `model` or `always` pack skills. `loadSkills(path)` reads no config file unless `config` asks for one. A
+  `load_skill` dispatched through `session.call` changes state synchronously before core runs the tool (its events
+  are held and published inside core's recording), so parallel calls apply in call order whatever core awaits while
+  it validates arguments.
 - **Gates hold mid-step and under budget pressure.** A `tool_called` trigger that fires during a step puts its newly
   bound tools in the pending set, like a model load, so a call the model batched behind the verification waits for
   the next step (`trigger-opened-mid-step-waits-for-next-step`). A model load evicts only other model loads, never a
