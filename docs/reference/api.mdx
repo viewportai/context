@@ -1,6 +1,6 @@
 ---
 title: API
-description: The public API in Python and TypeScript, side by side. Same concepts and names, native in each language.
+description: The public API in Python and TypeScript, side by side. Same behavior and verdicts, names idiomatic to each language.
 ---
 
 | Concept | Python (`from viewportai import context`) | TypeScript (`@viewportai/context`) |
@@ -10,6 +10,8 @@ description: The public API in Python and TypeScript, side by side. Same concept
 | Registry | `context.SkillRegistry([...], tools=...)`, `skills.configure(...)` | `new SkillRegistry([...], { tools })`, `skills.configure({...})` |
 | Session | `skills.session()`, `skills.session(state=...)`, `skills.session(messages=...)` | `skills.session()`, `skills.session({ state })`, `skills.session({ messages })` |
 | Dispatch a tool call | `await session.call("load_skill", name="refunds")`, `await session.dispatch(name, args, call_id=...)` | `await session.call("load_skill", { name: "refunds" }, { callId })` |
+| Skills this session may load by any path (the grant, with everything they require) | `session.granted` | `session.granted` |
+| The refusal the model gets for calling a tool now (`None` / `undefined` when callable, hidden or unknown), for adapters that refuse outside the guard | `session.refusal(tool)` | `session.refusal(tool)` |
 | Start a new step by hand (a skill loaded by the model binds its tools from the next step; building a prompt does this too) | `session.next_step()` | `session.nextStep()` |
 | Load from code | `session.load("refunds")`, `session.unload("refunds")` | `session.load("refunds")`, `session.unload("refunds")` |
 | Router and triggers for an input | `await session.prepare(input)` | `await session.prepare(input)` |
@@ -36,7 +38,9 @@ Adapter slugs: `ai-sdk` (TypeScript), `langgraph`, `openai-agents` (`openai_agen
 
 Set on the registry (`load_skills`, `configure`), overridable per session. Precedence: explicit arguments, then
 environment (`VIEWPORT_CONTEXT_SKILLS`, `_BUDGET`, `_COUNTER`, `_EXPOSE`), then the config file
-(`[tool.viewport.context]` in `pyproject.toml`, `context: {}` in `viewport.config.ts`), then defaults.
+(`[tool.viewport.context]` in `pyproject.toml`, `context: {}` in `viewport.config.ts`), then defaults. The config file
+is read from the working directory (or `cwd`) even when you pass a skills path, and in TypeScript `viewport.config.*`
+is imported, so it runs as code: keep it under your control.
 
 | Option (Python / TypeScript) | Default | Meaning |
 |---|---|---|

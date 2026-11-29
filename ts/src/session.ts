@@ -136,6 +136,8 @@ interface Plan {
   readonly staticSkillTokens: number;
   /** Tools bound by at least one skill, sorted. */
   readonly bindable: readonly string[];
+  /** Skills inside the grant with everything they require: the only skills any path can load in this session. */
+  readonly granted: ReadonlySet<string>;
   readonly triggerSkills: readonly Skill[];
   readonly toolTokens: (name: string) => number;
 }
@@ -219,6 +221,25 @@ export class Session {
   /** True if the skill is loaded. */
   has(name: string): boolean {
     return this.#names.has(name);
+  }
+
+  /**
+   * Skills this session may load by any path (model, code, triggers, router), sorted: inside `allow` with everything
+   * they require. Adapters build per-skill structures from this, never from the whole registry.
+   */
+  get granted(): readonly string[] {
+    return [...this.#plan.granted].sort();
+  }
+
+  /**
+   * The refusal the model gets for calling `tool` now, exactly as the guard words it, or undefined when the tool is
+   * callable or unknown to this session (hidden tools are unknown). Adapters that refuse outside the guard use it.
+   */
+  refusal(tool: string): string | undefined {
+    if (!this.#toolIndex().byName.has(tool) || !this.registry.tools.has(tool)) return undefined;
+    if (!this.isBound(tool)) return new ToolNotLoaded(tool, this.#grantedOwners(tool)).message;
+    const loadedNow = this.#pending.get(tool);
+    return loadedNow === undefined ? undefined : new ToolNotLoaded(tool, [], { nextStep: loadedNow }).message;
   }
 
   /** True if the tool is callable now: built in, ambient, or bound by a loaded skill. */
@@ -423,10 +444,10 @@ export class Session {
     const guarded: Tool = {
       ...tool,
       execute: async (args: unknown, ctx?: ToolContext) => {
-        if (!this.isBound(tool.name)) throw new ToolNotLoaded(tool.name, this.registry.ownersOf(tool.name));
+        if (!this.isBound(tool.name)) throw new ToolNotLoaded(tool.name, this.#grantedOwners(tool.name));
         const loadedNow = this.#pending.get(tool.name);
         if (loadedNow !== undefined) {
-          throw new ToolNotLoaded(tool.name, this.registry.ownersOf(tool.name), { nextStep: loadedNow });
+          throw new ToolNotLoaded(tool.name, this.#grantedOwners(tool.name), { nextStep: loadedNow });
         }
         const result = await tool.execute(args, ctx);
         this.#recordCall(tool.name, true);
@@ -520,7 +541,10 @@ export class Session {
   #toolIndex(): { list: readonly Tool[]; byName: ReadonlyMap<string, Tool> } {
     if (!this.#tools) {
       const builtins = this.#plan.builtins.map((b) => this.#builtinTool(b));
+      // Ambient tools and tools a granted skill binds: a tool only skills outside `allow` bind is never registered.
+      const bindable = new Set([...this.#plan.bindable, ...this.registry.ambient]);
       const rest = [...this.registry.tools.keys()]
+        .filter((n) => bindable.has(n) || this.registry.ownersOf(n).length === 0)
         .sort()
         .map((n) => wrapTool(recordedOnce(this.registry.tools.get(n) as Tool), this.guard));
       const list = Object.freeze([...builtins, ...rest]);
@@ -579,6 +603,11 @@ export class Session {
       default:
         return false;
     }
+  }
+
+  /** Skills binding `tool` that the model may load: refusals never point the model at a load that would fail. */
+  #grantedOwners(tool: string): string[] {
+    return this.registry.ownersOf(tool).filter((s) => this.#plan.loadableSet.has(s));
   }
 
   /** The first skill in `name`'s closure that is outside `allow` and not static, if any. */
@@ -791,7 +820,9 @@ export class Session {
     if (!plan.loadableSet.has(name)) {
       let status: LoadStatus = "not_allowed";
       let message: string;
-      if (!this.registry.has(name)) {
+      // A skill outside the grant (or needing one outside it) is answered exactly like a name that does not exist,
+      // so the model cannot learn which hidden skills a registry holds. Code loads still get `not_allowed`.
+      if (!this.registry.has(name) || !plan.granted.has(name)) {
         status = "not_found";
         const hint = didYouMean(
           name,
@@ -950,10 +981,11 @@ function planFor(registry: SkillRegistry): Plan {
 
   // Static skills: `always` by priority desc then name, each preceded by its dependencies. `allow` is the grant:
   // a skill marked `loading: always` loads only when it and everything it requires are inside it.
-  const granted = (n: string) => o.allow === undefined || o.allow.includes(n);
+  const grantedName = (n: string) => o.allow === undefined || o.allow.includes(n);
+  const granted = new Set([...registry].filter((s) => registry.closure(s.name).every(grantedName)).map((s) => s.name));
   const marked = [...registry].filter((s) => s.loading === "always" && !o.always.includes(s.name)).map((s) => s.name);
   const always = [...o.always, ...marked]
-    .filter((n) => registry.closure(n).every(granted))
+    .filter((n) => registry.closure(n).every(grantedName))
     .sort((a, b) => registry.get(b).priority - registry.get(a).priority || (a < b ? -1 : 1));
   const statics: Entry[] = [];
   const staticSet = new Set<string>();
@@ -1015,9 +1047,11 @@ function planFor(registry: SkillRegistry): Plan {
     instructions,
     instructionsTokens: instructions ? count(instructions) : 0,
     staticSkillTokens: statics.reduce((s, e) => s + e.tokens, 0),
-    bindable: [...registry.tools.keys()].filter((n) => registry.ownersOf(n).length > 0).sort(),
+    // Only tools a granted skill binds are declared to the provider, so a skill outside `allow` leaks nothing.
+    bindable: [...registry.tools.keys()].filter((n) => registry.ownersOf(n).some((s) => granted.has(s))).sort(),
+    granted,
     triggerSkills: [...registry].filter(
-      (s) => s.loading === "trigger" && registry.closure(s.name).every((n) => staticSet.has(n) || granted(n)),
+      (s) => s.loading === "trigger" && registry.closure(s.name).every((n) => staticSet.has(n) || grantedName(n)),
     ),
     toolTokens: (name) =>
       builtinByName.has(name) ? (builtinTokens.get(name) as number) : registry.toolTokens(name, counter),

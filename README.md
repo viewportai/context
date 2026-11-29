@@ -103,8 +103,9 @@ prompt (estimate)
 
 A session's `allow` list is a grant, enforced on every path that loads a skill: the model's `load_skill`,
 `session.load` from code, triggers, the router, `loading: always`, `requires` chains and restored state. A skill
-outside it, or one that requires a skill outside it, never loads, so its tools stay unbound unless a granted skill or
-`ambient` also binds them.
+outside it, or one that requires a skill outside it, never loads, and the model never sees it: its tools are not
+declared to the provider or registered with a framework (unless a granted skill or `ambient` also binds them), no
+refusal names it, and `load_skill` answers its name like one that does not exist.
 
 ## Install
 
@@ -117,9 +118,9 @@ cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
 cd context && make setup && make build
 ```
 
-Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.6+ with
-corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this needs access
-to `viewportai/core` and `viewportai/context`.
+Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.18 or
+later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this
+needs access to `viewportai/core` and `viewportai/context`.
 
 pnpm may print "Ignored build scripts: esbuild"; that is expected and needs no action.
 

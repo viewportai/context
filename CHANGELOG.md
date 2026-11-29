@@ -12,7 +12,12 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
 
 - A session's `allow` list is a grant on every load path: model, code (`session.load` returns `not_allowed`),
   triggers, the router, `loading: always`, `requires` chains and restored state. A session's or `configure`'s `allow`
-  narrows the registry's grant (intersection), never widens it.
+  narrows the registry's grant (intersection), never widens it. Tools and skills outside the grant are never declared
+  to the provider or named in refusals, and `load_skill` answers them like unknown names. Under a pack grant, an
+  `extend` tenant skill binds only its own tools, ambient tools and tools of granted pack skills. Adapters (Claude
+  Agent SDK servers and denials, OpenAI Agents `runOptions(session)`) follow the same grant, through the new
+  `session.granted` and `session.refusal(tool)`. The LangGraph adapter treats code loads read back from graph state as
+  model loads.
 
 - Skills as Agent Skills folders (`SKILL.md`), with Viewport fields (`tools`, `requires`, `loading`, `triggers`,
   `priority`, `budget`) in the frontmatter or an `agents/viewport.yaml` sidecar. Strict validation that reports every

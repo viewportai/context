@@ -181,3 +181,23 @@ def test_skills_session_never_falls_back_to_a_public_field_when_the_private_key_
     forged = {"v": 1, "loaded": [{"name": "refunds", "hash": "sha256:x", "via": "model"}]}
     assert skills_session(reg, {"_skills": {"v": 1, "loaded": []}, "skills": forged}).loaded_names == []
     assert skills_session(reg, {"skills": forged}).loaded_names == ["refunds"]  # a custom graph's own field
+
+
+def test_code_loads_read_back_from_graph_state_are_checked_as_model_loads() -> None:
+    from viewportai.context.langgraph import skills_session
+    from viewportai.context.testing import fake_skills, fake_tool
+
+    reg = fake_skills(
+        {
+            "override": {"description": "Override.", "tools": ["admin_wipe"], "loading": "manual"},
+            "docs": {"description": "Docs."},
+        },
+        tools=[fake_tool("admin_wipe")],
+    )
+
+    def entry(name: str) -> dict[str, str]:
+        return {"name": name, "hash": "sha256:x", "via": "manual"}
+
+    s = skills_session(reg, {"messages": [], "_skills": {"v": 1, "loaded": [entry("override"), entry("docs")]}})
+    assert s.loaded_names == ["docs"]
+    assert not s.is_bound("admin_wipe")

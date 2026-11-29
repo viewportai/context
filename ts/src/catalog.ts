@@ -13,7 +13,12 @@ export type CatalogLevel = "full" | "sentence" | "name";
 export function catalogEntry(s: Skill, level: CatalogLevel = "full"): string {
   if (level === "name") return `<skill name="${s.name}"/>`;
   const d = level === "sentence" ? firstSentence(s.description) : s.description;
-  return `<skill name="${s.name}">${d}</skill>`;
+  return `<skill name="${s.name}">${escapeText(d)}</skill>`;
+}
+
+/** Escape `&`, `<` and `>` so a description cannot close or open tags in the system prompt. */
+function escapeText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /**

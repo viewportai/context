@@ -49,14 +49,17 @@ export class ContextBudgetExceeded extends ContextError {
 export class ToolNotLoaded extends ContextError {
   /** The refused tool. */
   readonly tool: string;
-  /** Skills that bind it, sorted. Loading any one makes the tool callable. */
+  /** Skills that bind it and the model may load, sorted. Loading any one makes the tool callable. Empty when none
+   * can: the tool cannot be used in this session. */
   readonly skills: readonly string[];
   constructor(tool: string, skills: readonly string[], options: { nextStep?: string } = {}) {
     const which = skills.length === 1 ? `the ${skills[0]} skill` : `one of these skills: ${skills.join(", ")}`;
     const message =
       options.nextStep !== undefined
         ? `${tool} is not available yet: the ${options.nextStep} skill was loaded in this same step. Read its instructions, then call ${tool} in your next step.`
-        : `${tool} is not available. Load ${which} first.`;
+        : skills.length === 0
+          ? `${tool} cannot be used in this session.`
+          : `${tool} is not available. Load ${which} first.`;
     super("context.tool_not_loaded", message, { details: { tool, skills } });
     this.tool = tool;
     this.skills = skills;

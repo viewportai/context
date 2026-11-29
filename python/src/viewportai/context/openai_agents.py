@@ -31,13 +31,12 @@ except ImportError as err:  # pragma: no cover - exercised only without the extr
 from viewportai.core import Tool, ToolContext
 
 from ._shapes import as_map
-from .errors import ToolNotLoaded
+from .registry import SkillRegistry
 from .session import Session
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from .registry import SkillRegistry
     from .testing import Script
 
 __all__ = ["ScriptedModel", "core_tools", "run_options", "scripted_model", "with_skills"]
@@ -46,22 +45,26 @@ _NATIVE = "viewportai.context.openai_agents.call"
 _ORIGINALS: dict[int, tuple[Tool[Any], Any]] = {}
 
 
-def run_options(registry: SkillRegistry, *, tool_error_formatter: Callable[[Any], Any] | None = None) -> Any:
+def run_options(skills: Session | SkillRegistry, *, tool_error_formatter: Callable[[Any], Any] | None = None) -> Any:
     """A ``RunConfig`` that makes a call to a tool of an unloaded skill a readable refusal instead of a crashed run.
     The runner omits disabled tools from the request, and by default a model call to one of them raises
     ``ModelBehaviorError``; with this config (``tool_not_found_behavior="return_error_to_model"``) the model gets
     Context's refusal ("issue_refund is not available. Load the refunds skill first.") and can
     recover. Every other tool error goes to your own ``tool_error_formatter`` when you pass one (it is composed, not
-    replaced), else keeps the SDK's message.
+    replaced), else keeps the SDK's message. Pass the conversation's session (or a registry, for its default grant):
+    the refusal names only skills the model may load in it, and a tool outside its grant gets the SDK's own not-found
+    message, like a name that does not exist.
 
     ::
 
-        await Runner.run(agent, input, context=session, run_config=run_options(skills))
+        await Runner.run(agent, input, context=session, run_config=run_options(session))
     """
+    view = skills.session() if isinstance(skills, SkillRegistry) else skills
 
     def formatter(args: Any) -> Any:
-        if args.kind == "tool_not_found" and args.tool_name in registry.tools:
-            return ToolNotLoaded(args.tool_name, registry.owners_of(args.tool_name)).message
+        refusal = view.refusal(args.tool_name) if args.kind == "tool_not_found" else None
+        if refusal is not None:
+            return refusal
         if tool_error_formatter is not None:
             return tool_error_formatter(args)
         return str(args.default_message)

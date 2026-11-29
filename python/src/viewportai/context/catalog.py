@@ -28,7 +28,12 @@ def catalog_entry(s: Skill, level: CatalogLevel = "full") -> str:
     if level == "name":
         return f'<skill name="{s.name}"/>'
     d = first_sentence(s.description) if level == "sentence" else s.description
-    return f'<skill name="{s.name}">{d}</skill>'
+    return f'<skill name="{s.name}">{_escape_text(d)}</skill>'
+
+
+def _escape_text(text: str) -> str:
+    """Escape ``&``, ``<`` and ``>`` so a description cannot close or open tags in the system prompt."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def render_catalog(skills: Iterable[Skill], levels: Mapping[str, CatalogLevel] | None = None) -> str:

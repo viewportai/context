@@ -95,7 +95,8 @@ a budget) and shares everything. An allow list is a grant, enforced on every loa
 `session.load` from code, triggers, the router, `loading: always` skills, `requires` chains and restored state. Code
 outside the grant gets `not_allowed`, the same status the model gets. A derived grant narrows, never widens: a
 session's or `configure`'s `allow` is intersected with the registry's, and `extend` can grant the tenant's own new
-skills but no pack skill outside the pack's grant. `extend(...)` adds a tenant's own skills and tools on top of the pack: the pack's
+skills but no pack skill outside the pack's grant; a tenant skill binds only its own tools, ambient tools and tools a
+granted pack skill binds. `extend(...)` adds a tenant's own skills and tools on top of the pack: the pack's
 skills, tools and counts are shared by reference, only what is new is validated, and a tenant skill can require pack
 skills and bind pack tools. A tenant skill with a pack skill's name replaces it only with `on_conflict="last_wins"`.
 Caches are keyed on immutable skill and tool values, never on a tenant, so nothing leaks between tenants.

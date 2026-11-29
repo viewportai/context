@@ -12,7 +12,7 @@ const model = scriptedModel(script(load("refunds"), call("lookup_order", { order
 
 const agent = withSkills(skills, new Agent({ name: "support", instructions: "You are a support agent.", model }));
 const session = skills.session(); // one per conversation; keep it for the next turn
-const result = await run(agent, "My order A-1001 arrived damaged.", { context: session, ...runOptions(skills) });
+const result = await run(agent, "My order A-1001 arrived damaged.", { context: session, ...runOptions(session) });
 // #endregion
 
 console.log(model.toolNames); // what the model could call at each turn

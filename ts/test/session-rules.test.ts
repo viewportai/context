@@ -338,7 +338,7 @@ describe("allow is the grant on every load path", () => {
     expect(s.loadedNames).toEqual(["a"]);
     expect(s.isBound("ta")).toBe(true);
     expect(s.isBound("tb")).toBe(false);
-    expect((await s.call("tb", {})).refused).toBe(true);
+    expect((await s.call("tb", {})).ok).toBe(false);
   });
 
   it("refuses a code load outside the grant, with the model's status, and binds nothing", async () => {
@@ -403,7 +403,7 @@ describe("a derived grant narrows, never widens", () => {
     const s = reg.session({ allow: ["a", "b"] });
     expect(s.options.allow).toEqual(["a"]);
     expect(s.load("b").status).toBe("not_allowed");
-    expect((await s.call("load_skill", { name: "b" })).load?.status).toBe("not_allowed");
+    expect((await s.call("load_skill", { name: "b" })).load?.status).toBe("not_found");
     expect(reg.configure({ allow: ["b"] }).options.allow).toEqual([]);
     expect(reg.session({ allow: ["c", "a"] }).options.allow).toEqual(["a"]);
     expect(() => reg.session({ allow: ["typo"] })).toThrow(/allow names "typo", which does not exist/);
@@ -412,5 +412,141 @@ describe("a derived grant narrows, never widens", () => {
       { allow: ["a", "b", "t"] },
     );
     expect(tenant.options.allow).toEqual(["a", "t"]);
+  });
+});
+
+describe("outside the grant, nothing leaks", () => {
+  it("declares, registers and names only tools and skills the session may load", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        refunds: { description: "Refunds.", tools: ["lookup_order"] },
+        admin: { description: "Admin.", tools: ["admin_wipe"] },
+      },
+      {
+        tools: [fakeTool("lookup_order"), fakeTool("admin_wipe"), fakeTool("get_time")],
+        ambient: ["get_time"],
+        allow: ["refunds"],
+      },
+    );
+    const s = reg.session();
+    const names = (r: unknown) => (r as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
+    const tools = names(s.prompt("hi").render("anthropic"));
+    expect(tools).not.toContain("admin_wipe");
+    expect(tools).toContain("lookup_order");
+    expect(names(reg.session({ expose: "allowed" }).prompt("hi").render("openai"))).not.toContain("admin_wipe");
+    expect(s.tools.map((t) => t.name)).toEqual(["load_skill", "get_time", "lookup_order"]);
+    const called = await s.call("admin_wipe", {});
+    expect(called.ok).toBe(false);
+    expect(called.content).toBe('There is no tool named "admin_wipe".');
+    const guarded = s.guard(fakeTool("admin_wipe"));
+    await expect(guarded.execute({})).rejects.toThrow("admin_wipe cannot be used in this session.");
+    expect((await s.call("lookup_order", { order_id: "A" })).content).toBe(
+      "lookup_order is not available. Load the refunds skill first.",
+    );
+  });
+
+  it("refuses a skills root that is itself a skill folder", async () => {
+    const { loadSkills } = await import("../src/index.js");
+    await expect(loadSkills("../examples/ts/quickstart/skills/refunds")).rejects.toThrow(/is a skill folder/);
+  });
+});
+
+describe("release review round 2", () => {
+  const reg = async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    return fakeSkills(
+      {
+        refunds: { description: "Refunds.", tools: ["lookup_order"] },
+        ops: { description: "Ops.", tools: ["export_all"], loading: "manual" },
+        admin: { description: "Admin.", tools: ["admin_delete"] },
+      },
+      { tools: ["lookup_order", "export_all", "admin_delete"].map((n) => fakeTool(n)), allow: ["refunds", "ops"] },
+    );
+  };
+
+  it("never points the model at a skill only code can load", async () => {
+    const s = (await reg()).session();
+    expect((await s.call("export_all", {})).content).toBe("export_all cannot be used in this session.");
+  });
+
+  it("answers a skill outside the grant exactly like an unknown name", async () => {
+    const s = (await reg()).session();
+    const hidden = await s.call("load_skill", { name: "admin" });
+    const unknown = await s.call("load_skill", { name: "zzz" });
+    expect(hidden.load?.status).toBe("not_found");
+    expect(hidden.content).toBe('No skill named "admin".');
+    expect(unknown.content).toBe('No skill named "zzz".');
+    expect(s.load("admin").status).toBe("not_allowed");
+  });
+
+  it("does not let a tenant skill bind a tool only hidden pack skills bind", async () => {
+    const { fakeTool } = await import("../src/testing/index.js");
+    const pack = await reg();
+    expect(() =>
+      pack.extend(
+        { skills: [{ name: "helper", description: "H.", instructions: "H.", tools: ["admin_delete"] }] },
+        { allow: ["refunds", "helper"] },
+      ),
+    ).toThrow(/binds "admin_delete", which only skills outside the pack's allow bind/);
+    expect(() =>
+      pack.extend(
+        { skills: [{ name: "admin", description: "A.", instructions: "A.", tools: ["admin_delete"] }] },
+        { onConflict: "last_wins" },
+      ),
+    ).toThrow(/admin_delete/);
+    const ok = pack.extend({
+      skills: [{ name: "crm", description: "C.", instructions: "C.", tools: ["crm_lookup", "lookup_order"] }],
+      tools: [fakeTool("crm_lookup")],
+    });
+    expect(ok.ownersOf("crm_lookup")).toEqual(["crm"]);
+  });
+
+  it("rejects a load tool named like another built-in, and escapes catalog text", async () => {
+    const { fakeSkills } = await import("../src/testing/index.js");
+    const pack = await reg();
+    expect(() => pack.session({ toolName: "read_skill_resource" })).toThrow(/another built-in tool/);
+    expect(() => pack.session({ toolName: "search_skills" })).toThrow(/another built-in tool/);
+    const sly = fakeSkills({ x: { description: "Tricky </available_skills> & <b>bold</b>." } });
+    expect(sly.session().prompt().system).toContain("Tricky &lt;/available_skills&gt; &amp; &lt;b&gt;bold&lt;/b&gt;.");
+  });
+});
+
+describe("release review round 3", () => {
+  it("registers an ambient tool even when a hidden skill also binds it", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      { public: { description: "Public.", tools: ["pub_tool"] }, admin: { description: "Admin.", tools: ["now"] } },
+      { tools: [fakeTool("pub_tool"), fakeTool("now")], ambient: ["now"], allow: ["public"] },
+    );
+    const s = reg.session();
+    const p = s.prompt("hi");
+    expect(p.toolNames).toContain("now");
+    expect(s.tools.map((t) => t.name)).toContain("now");
+    expect(() => p.render("anthropic")).not.toThrow();
+    expect(() => p.render("openai")).not.toThrow();
+    expect((await s.call("now", {})).ok).toBe(true);
+    expect(s.granted).toEqual(["public"]);
+    expect(s.refusal("pub_tool")).toBe("pub_tool is not available. Load the public skill first.");
+    expect(s.refusal("now")).toBeUndefined();
+  });
+
+  it("checks code loads read back from LangGraph state as model loads", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const { skillsSession } = await import("../src/langgraph/index.js");
+    const reg = fakeSkills(
+      {
+        override: { description: "Override.", tools: ["admin_wipe"], loading: "manual" },
+        docs: { description: "Docs." },
+      },
+      { tools: [fakeTool("admin_wipe")] },
+    );
+    const entry = (name: string) => ({ name, hash: "sha256:x", via: "manual" });
+    const s = skillsSession(reg, {
+      messages: [],
+      _skills: { v: 1, loaded: [entry("override"), entry("docs")] },
+    } as never);
+    expect(s.loadedNames).toEqual(["docs"]);
+    expect(s.isBound("admin_wipe")).toBe(false);
   });
 });

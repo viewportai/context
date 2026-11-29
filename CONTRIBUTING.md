@@ -6,8 +6,8 @@ proves they agree.
 
 ## Setup
 
-Requirements: Node 22.6 or newer (the examples run with `--experimental-strip-types`) with corepack, which provides the
-pinned pnpm; Python 3.11 or newer; and
+Requirements: Node 22.18 or later (the build uses tsup 9, and the examples run with
+`--experimental-strip-types`) with corepack, which provides the pinned pnpm; Python 3.11 or newer; and
 [uv](https://docs.astral.sh/uv/).
 
 Until `@viewportai/core` is published, this repo builds against a checkout of the `core` repo next to it:

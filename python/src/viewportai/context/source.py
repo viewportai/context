@@ -133,6 +133,12 @@ class DirSource:
                     "context.source_too_large", f'More than {MAX_DIRS} directories under "{self._root}".'
                 )
             entries = sorted(os.scandir(directory), key=lambda e: e.name)
+            if directory == real_root and any(e.name == _SKILL_FILE for e in entries):
+                raise ContextError(
+                    "context.source_is_skill",
+                    f'"{self._root}" is a skill folder (it has a SKILL.md). '
+                    "Point at the folder that contains your skill folders.",
+                )
             if directory != real_root and any(
                 e.name == _SKILL_FILE and (e.is_file(follow_symlinks=False) or e.is_symlink()) for e in entries
             ):

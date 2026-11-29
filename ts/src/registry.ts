@@ -313,6 +313,27 @@ export class SkillRegistry implements Iterable<Skill> {
       throw err;
     }
     const over: SpecIssue[] = [];
+    // Under a pack grant, a tenant skill binds only its own tools, ambient tools and tools a granted pack skill binds:
+    // naming a tool only hidden pack skills bind would reach past the grant.
+    const baseAllow = this.options.allow;
+    if (baseAllow !== undefined) {
+      const reachable = new Set((more.tools ?? []).map((t) => t.name));
+      for (const [name] of this.tools) if (this.ownersOf(name).length === 0) reachable.add(name);
+      for (const s of this) {
+        if (this.closure(s.name).every((n) => baseAllow.includes(n))) for (const t of s.tools) reachable.add(t);
+      }
+      for (const s of more.skills ?? []) {
+        for (const t of (internals.skills.get(s.name) as Skill).tools) {
+          if (!reachable.has(t)) {
+            over.push({
+              path: "tools",
+              code: "context.not_allowed",
+              message: `Skill "${s.name}" binds "${t}", which only skills outside the pack's allow bind.`,
+            });
+          }
+        }
+      }
+    }
     for (const s of more.skills ?? []) {
       const skill = internals.skills.get(s.name) as Skill;
       if (skill.budget === undefined) continue;
@@ -426,6 +447,13 @@ function resolve(
         toolIssue(reserved, `Tool name "${reserved}" is reserved for Context's built-in tool. Rename your tool.`),
       );
     }
+  }
+  if (o.toolName === SEARCH_TOOL || o.toolName === RESOURCE_TOOL) {
+    issues.push({
+      path: "toolName",
+      code: "context.options_invalid",
+      message: `toolName "${o.toolName}" is the name of another built-in tool. Choose a different name.`,
+    });
   }
   for (const key of ["always", "required", "allow"] as const) {
     for (const n of o[key] ?? []) {

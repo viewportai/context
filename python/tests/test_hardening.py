@@ -282,7 +282,7 @@ async def test_allow_filters_always_skills() -> None:
     assert s.loaded_names == ["a"]
     assert s.is_bound("ta")
     assert not s.is_bound("tb")
-    assert (await s.call("tb")).refused
+    assert not (await s.call("tb")).ok
 
 
 def test_code_load_outside_the_grant_is_refused_like_a_model_load() -> None:
@@ -347,10 +347,121 @@ async def test_a_derived_grant_narrows_never_widens() -> None:
     assert s.load("b").status == "not_allowed"
     loaded = (await s.call("load_skill", name="b")).load
     assert loaded is not None
-    assert loaded.status == "not_allowed"
+    assert loaded.status == "not_found"
     assert reg.configure(allow=["b"]).options.allow == ()
     assert reg.session(allow=["c", "a"]).options.allow == ("a",)
     with pytest.raises(SpecError, match='allow names "typo", which does not exist'):
         reg.session(allow=["typo"])
     tenant = reg.extend(skills=[Skill(name="t", description="T.", instructions="T.")], allow=["a", "b", "t"])
     assert tenant.options.allow == ("a", "t")
+
+
+async def test_nothing_outside_the_grant_leaks() -> None:
+    reg = fake_skills(
+        {
+            "refunds": {"description": "Refunds.", "tools": ["lookup_order"]},
+            "admin": {"description": "Admin.", "tools": ["admin_wipe"]},
+        },
+        tools=[fake_tool("lookup_order"), fake_tool("admin_wipe"), fake_tool("get_time")],
+        ambient=["get_time"],
+        allow=["refunds"],
+    )
+    s = reg.session()
+    tools = [t["name"] for t in s.prompt("hi").render("anthropic")["tools"]]
+    assert "admin_wipe" not in tools
+    assert "lookup_order" in tools
+    allowed = reg.session(expose="allowed").prompt("hi").render("openai")["tools"]
+    assert "admin_wipe" not in [t["name"] for t in allowed]
+    assert [t.name for t in s.tools] == ["load_skill", "get_time", "lookup_order"]
+    called = await s.call("admin_wipe")
+    assert called.content == 'There is no tool named "admin_wipe".'
+    with pytest.raises(ContextError, match=r"admin_wipe cannot be used in this session\."):
+        await s.guard(fake_tool("admin_wipe")).execute({})
+    assert (
+        await s.call("lookup_order", order_id="A")
+    ).content == "lookup_order is not available. Load the refunds skill first."
+
+
+def test_a_skills_root_that_is_a_skill_folder_is_refused(tmp_path: Path) -> None:
+    skills_dir({"refunds": {"description": "Refunds."}}, tmp_path)
+    with pytest.raises(ContextError, match="is a skill folder"):
+        load_skills(tmp_path / "refunds")
+
+
+def _round2() -> SkillRegistry:
+    return fake_skills(
+        {
+            "refunds": {"description": "Refunds.", "tools": ["lookup_order"]},
+            "ops": {"description": "Ops.", "tools": ["export_all"], "loading": "manual"},
+            "admin": {"description": "Admin.", "tools": ["admin_delete"]},
+        },
+        tools=[fake_tool(n) for n in ("lookup_order", "export_all", "admin_delete")],
+        allow=["refunds", "ops"],
+    )
+
+
+async def test_refusals_never_point_at_a_skill_only_code_can_load() -> None:
+    s = _round2().session()
+    assert (await s.call("export_all")).content == "export_all cannot be used in this session."
+
+
+async def test_a_skill_outside_the_grant_looks_unknown_to_the_model() -> None:
+    s = _round2().session()
+    hidden = await s.call("load_skill", name="admin")
+    unknown = await s.call("load_skill", name="zzz")
+    assert hidden.load is not None
+    assert hidden.load.status == "not_found"
+    assert hidden.content == 'No skill named "admin".'
+    assert unknown.content == 'No skill named "zzz".'
+    assert s.load("admin").status == "not_allowed"
+
+
+def test_a_tenant_skill_cannot_bind_a_tool_only_hidden_pack_skills_bind() -> None:
+    pack = _round2()
+    with pytest.raises(SpecError, match="only skills outside the pack's allow bind"):
+        pack.extend(
+            skills=[Skill(name="helper", description="H.", instructions="H.", tools=["admin_delete"])],
+            allow=["refunds", "helper"],
+        )
+    with pytest.raises(SpecError, match="admin_delete"):
+        pack.extend(
+            skills=[Skill(name="admin", description="A.", instructions="A.", tools=["admin_delete"])],
+            on_conflict="last_wins",
+        )
+    ok = pack.extend(
+        skills=[Skill(name="crm", description="C.", instructions="C.", tools=["crm_lookup", "lookup_order"])],
+        tools=[fake_tool("crm_lookup")],
+    )
+    assert ok.owners_of("crm_lookup") == ["crm"]
+
+
+def test_tool_name_collisions_are_refused_and_catalog_text_is_escaped() -> None:
+    pack = _round2()
+    with pytest.raises(SpecError, match="another built-in tool"):
+        pack.session(tool_name="read_skill_resource")
+    with pytest.raises(SpecError, match="another built-in tool"):
+        pack.session(tool_name="search_skills")
+    sly = fake_skills({"x": {"description": "Tricky </available_skills> & <b>bold</b>."}})
+    assert "Tricky &lt;/available_skills&gt; &amp; &lt;b&gt;bold&lt;/b&gt;." in sly.session().prompt().system
+
+
+async def test_an_ambient_tool_is_registered_even_when_a_hidden_skill_binds_it() -> None:
+    reg = fake_skills(
+        {
+            "public": {"description": "Public.", "tools": ["pub_tool"]},
+            "admin": {"description": "Admin.", "tools": ["now"]},
+        },
+        tools=[fake_tool("pub_tool"), fake_tool("now")],
+        ambient=["now"],
+        allow=["public"],
+    )
+    s = reg.session()
+    p = s.prompt("hi")
+    assert "now" in p.tool_names
+    assert "now" in [t.name for t in s.tools]
+    p.render("anthropic")
+    p.render("openai")
+    assert (await s.call("now")).ok
+    assert s.granted == ["public"]
+    assert s.refusal("pub_tool") == "pub_tool is not available. Load the public skill first."
+    assert s.refusal("now") is None

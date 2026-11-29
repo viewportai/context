@@ -11,10 +11,12 @@ description: A clone of your agent whose tools enable per turn as skills load. T
 `is_enabled` every turn). Instructions become your instructions followed by Context's system prompt, rebuilt each
 turn.
 
-Pass the run options: TypeScript spreads `runOptions(skills)` into `run()`; Python passes `run_config=run_options(skills)` to `Runner.run`. The runner leaves
+Pass the run options for the conversation's session: TypeScript spreads `runOptions(session)` into `run()`; Python
+passes `run_config=run_options(session)` to `Runner.run` (a registry works too, for its default grant). The runner leaves
 disabled tools out of the request, and by default a model call to one of them crashes the run with
 `ModelBehaviorError`; with these options the model reads Context's refusal ("issue_refund is not available. Load the
-refunds skill first.") and recovers.
+refunds skill first.") and recovers. A tool outside the session's `allow` gets the SDK's own not-found message, like a
+name that does not exist.
 
 Pass one session per conversation as the run context and keep it for the next turn. If your run context is your own
 type, pass `session_from` / `sessionFrom` to find the session inside it.

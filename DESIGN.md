@@ -1104,6 +1104,24 @@ Read from the installed SDKs' type definitions and source, and tested against th
   and `extend` can grant only the tenant's new skills on top of the pack's grant. Found by dogfooding a
   multi-tenant host, where a removed capability still bound its tools through `loading: always`. Pinned by the
   `grant-binds-every-path`, `grant-binds-router-and-replay` and `allow-list` conformance vectors.
+- **Nothing outside the grant is visible.** Only tools a granted skill binds (plus ambient tools) are declared to the
+  provider, counted, or registered by `session.tools`; a tool only skills outside `allow` bind is unknown to the
+  session. Refusals name only skills the session may load, and say "cannot be used in this session" when there are
+  none, so the model is never pointed at a load that would fail. A skills root that is itself a skill folder is an
+  error (`context.source_is_skill`) instead of an empty registry.
+- **Hidden means unknown.** The model's `load_skill` answers a skill outside the grant (or one needing a skill outside
+  it) exactly like a name that does not exist (`not_found`, `No skill named "..."`), so a model or an injected prompt
+  cannot probe which hidden skills a registry holds; `session.load` from code still returns `not_allowed`. Refusals
+  name only skills the model itself may load. Under a pack grant, an `extend` tenant skill binds only its own tools,
+  ambient tools and tools a granted pack skill binds. Catalog descriptions are escaped (`&`, `<`, `>`), and a
+  `toolName` equal to another built-in tool's name is an options error. Pinned by `hidden-skills-look-unknown`.
+- **Adapters honor the grant too.** `session.granted` (skills this session may load by any path) and
+  `session.refusal(tool)` (the guard's exact refusal, or nothing for a callable, hidden or unknown tool) are public, so
+  adapters that refuse outside the guard cannot drift: the Claude Agent SDK adapter builds servers only for granted
+  skills and denies with `refusal`; OpenAI Agents `runOptions` takes the session and answers a hidden tool with the
+  SDK's own not-found text. An ambient tool is always registered, even when a hidden skill also binds it. The LangGraph
+  adapter checks code loads (`via: manual`) read back from graph state as model loads, because graph state can be
+  written from outside the graph (`update_state`); hosts load `manual` skills from their own code each turn.
 
 ### Known limits
 

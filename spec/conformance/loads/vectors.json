@@ -3494,11 +3494,11 @@
      {
       "output": {
        "ok": false,
-       "refused": true,
-       "content": "reset_account is not available. Load the admin skill first.",
+       "refused": false,
+       "content": "There is no tool named \"reset_account\".",
        "error": {
-        "type": "context.tool_not_loaded",
-        "message": "reset_account is not available. Load the admin skill first."
+        "type": "context.tool_unknown",
+        "message": "There is no tool named \"reset_account\"."
        }
       },
       "events": []
@@ -3550,10 +3550,7 @@
         "lookup_order"
        ],
        "deferred_tool_names": [
-        "draft_reply",
-        "issue_refund",
-        "reset_account",
-        "search_docs"
+        "issue_refund"
        ],
        "tokens": 360,
        "budget": {
@@ -3574,13 +3571,13 @@
        },
        "dropped": [],
        "render": {
-        "anthropic": "{\"messages\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"},{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"defer_loading\":true,\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"defer_loading\":true,\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"defer_loading\":true,\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"defer_loading\":true,\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}]}",
+        "anthropic": "{\"messages\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"},{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"defer_loading\":true,\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"}]}",
         "anthropic_bound": "{\"messages\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"ttl\":\"1h\",\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"},{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}]}",
         "openai": "{\"input\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"prompt_cache_key\":\"0edee7cc67b86fac8d6951658139fd08\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_allowed": "{\"input\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"},{\"name\":\"lookup_order\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"role\":\"system\"},{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"},{\"function\":{\"name\":\"lookup_order\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
+        "openai_allowed": "{\"input\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"},{\"name\":\"lookup_order\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"type\":\"function\"}]}",
+        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"role\":\"system\"},{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"},{\"function\":{\"name\":\"lookup_order\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
         "gemini": "{\"contents\":[{\"parts\":[{\"text\":\"Where is A-1234?\"}],\"role\":\"user\"}],\"systemInstruction\":{\"parts\":[{\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\"}]},\"tools\":[{\"functionDeclarations\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parametersJsonSchema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parametersJsonSchema\":{\"type\":\"object\"}},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parametersJsonSchema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}}]}]}",
-        "generic": "{\"breakpoints\":[\"catalog\",\"skill:orders\"],\"deferred_tools\":[{\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}],\"messages\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"prefix\":{\"session\":\"sha256:18e6881f07e480d0814ff4fceba71744fbc1c92ba883a2b44b74b951a6f4b957\",\"static\":\"sha256:0edee7cc67b86fac8d6951658139fd082e1fa25a3b7af8acf57a2c094dda0719\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}]}"
+        "generic": "{\"breakpoints\":[\"catalog\",\"skill:orders\"],\"deferred_tools\":[{\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"}],\"messages\":[{\"content\":\"Where is A-1234?\",\"role\":\"user\"}],\"prefix\":{\"session\":\"sha256:18e6881f07e480d0814ff4fceba71744fbc1c92ba883a2b44b74b951a6f4b957\",\"static\":\"sha256:0edee7cc67b86fac8d6951658139fd082e1fa25a3b7af8acf57a2c094dda0719\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\\n\\n<skill name=\\\"orders\\\">\\nAlways look up the order before answering.\\n</skill>\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}]}"
        }
       },
       "events": [
@@ -5048,11 +5045,7 @@
         "get_time"
        ],
        "deferred_tool_names": [
-        "draft_reply",
-        "issue_refund",
-        "lookup_order",
-        "reset_account",
-        "search_docs"
+        "lookup_order"
        ],
        "tokens": 244,
        "budget": {
@@ -5072,13 +5065,13 @@
        },
        "dropped": [],
        "render": {
-        "anthropic": "{\"messages\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"defer_loading\":true,\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"defer_loading\":true,\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"defer_loading\":true,\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"defer_loading\":true,\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"defer_loading\":true,\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}]}",
+        "anthropic": "{\"messages\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"defer_loading\":true,\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}]}",
         "anthropic_bound": "{\"messages\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"system\":[{\"cache_control\":{\"ttl\":\"1h\",\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}",
         "openai": "{\"input\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"prompt_cache_key\":\"bae98980f5d476058eac3ee46b90d045\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_allowed": "{\"input\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"role\":\"system\"},{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
+        "openai_allowed": "{\"input\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"}]}",
+        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"role\":\"system\"},{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
         "gemini": "{\"contents\":[{\"parts\":[{\"text\":\"I want my money back for a damaged order\"}],\"role\":\"user\"}],\"systemInstruction\":{\"parts\":[{\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\"}]},\"tools\":[{\"functionDeclarations\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parametersJsonSchema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parametersJsonSchema\":{\"type\":\"object\"}}]}]}",
-        "generic": "{\"breakpoints\":[\"catalog\"],\"deferred_tools\":[{\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}],\"messages\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"prefix\":{\"session\":\"sha256:bae98980f5d476058eac3ee46b90d045941340281712912c4d8a60fae676ff9b\",\"static\":\"sha256:bae98980f5d476058eac3ee46b90d045941340281712912c4d8a60fae676ff9b\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}"
+        "generic": "{\"breakpoints\":[\"catalog\"],\"deferred_tools\":[{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}],\"messages\":[{\"content\":\"I want my money back for a damaged order\",\"role\":\"user\"}],\"prefix\":{\"session\":\"sha256:bae98980f5d476058eac3ee46b90d045941340281712912c4d8a60fae676ff9b\",\"static\":\"sha256:bae98980f5d476058eac3ee46b90d045941340281712912c4d8a60fae676ff9b\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"escalation\\\">When to hand off to a human.</skill>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"escalation\",\"orders\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}"
        }
       },
       "events": [
@@ -5378,11 +5371,8 @@
         "get_time"
        ],
        "deferred_tool_names": [
-        "draft_reply",
         "issue_refund",
-        "lookup_order",
-        "reset_account",
-        "search_docs"
+        "lookup_order"
        ],
        "tokens": 242,
        "budget": {
@@ -5402,13 +5392,13 @@
        },
        "dropped": [],
        "render": {
-        "anthropic": "{\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"defer_loading\":true,\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"defer_loading\":true,\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"defer_loading\":true,\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"defer_loading\":true,\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"defer_loading\":true,\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}]}",
+        "anthropic": "{\"system\":[{\"cache_control\":{\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"},{\"defer_loading\":true,\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"defer_loading\":true,\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}]}",
         "anthropic_bound": "{\"system\":[{\"cache_control\":{\"ttl\":\"1h\",\"type\":\"ephemeral\"},\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"type\":\"text\"}],\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}",
         "openai": "{\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"prompt_cache_key\":\"243ee214e3e7d34ffef260e3049decec\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_allowed": "{\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"type\":\"function\"}]}",
-        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"role\":\"system\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Draft a reply to the customer.\",\"name\":\"draft_reply\",\"parameters\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Reset an account.\",\"name\":\"reset_account\",\"parameters\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Search the help center.\",\"name\":\"search_docs\",\"parameters\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
+        "openai_allowed": "{\"instructions\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tool_choice\":{\"mode\":\"auto\",\"tools\":[{\"name\":\"load_skill\",\"type\":\"function\"},{\"name\":\"get_time\",\"type\":\"function\"}],\"type\":\"allowed_tools\"},\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"type\":\"function\"},{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"type\":\"function\"}]}",
+        "openai_chat": "{\"messages\":[{\"content\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"role\":\"system\"}],\"tool_choice\":{\"allowed_tools\":{\"mode\":\"auto\",\"tools\":[{\"function\":{\"name\":\"load_skill\"},\"type\":\"function\"},{\"function\":{\"name\":\"get_time\"},\"type\":\"function\"}]},\"type\":\"allowed_tools\"},\"tools\":[{\"function\":{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parameters\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"The current time.\",\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Refund an order.\",\"name\":\"issue_refund\",\"parameters\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"}},\"type\":\"function\"},{\"function\":{\"description\":\"Look up an order by id.\",\"name\":\"lookup_order\",\"parameters\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"}},\"type\":\"function\"}]}",
         "gemini": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\"}]},\"tools\":[{\"functionDeclarations\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"name\":\"load_skill\",\"parametersJsonSchema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"description\":\"The current time.\",\"name\":\"get_time\",\"parametersJsonSchema\":{\"type\":\"object\"}}]}]}",
-        "generic": "{\"breakpoints\":[\"catalog\"],\"deferred_tools\":[{\"description\":\"Draft a reply to the customer.\",\"input_schema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"type\":\"object\"},\"name\":\"draft_reply\"},{\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"},{\"description\":\"Reset an account.\",\"input_schema\":{\"properties\":{\"account\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"reset_account\"},{\"description\":\"Search the help center.\",\"input_schema\":{\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"name\":\"search_docs\"}],\"prefix\":{\"session\":\"sha256:243ee214e3e7d34ffef260e3049decec9130f57d89e906b46e5719f9d8efd894\",\"static\":\"sha256:243ee214e3e7d34ffef260e3049decec9130f57d89e906b46e5719f9d8efd894\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}"
+        "generic": "{\"breakpoints\":[\"catalog\"],\"deferred_tools\":[{\"description\":\"Refund an order.\",\"input_schema\":{\"properties\":{\"amount\":{\"minimum\":0.5,\"type\":\"number\"},\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\",\"amount\"],\"type\":\"object\"},\"name\":\"issue_refund\"},{\"description\":\"Look up an order by id.\",\"input_schema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\":\"lookup_order\"}],\"prefix\":{\"session\":\"sha256:243ee214e3e7d34ffef260e3049decec9130f57d89e906b46e5719f9d8efd894\",\"static\":\"sha256:243ee214e3e7d34ffef260e3049decec9130f57d89e906b46e5719f9d8efd894\"},\"system\":\"You are a support agent for Acme.\\nAnswer in English.\\n\\n<available_skills>\\n<skill name=\\\"orders\\\">Look up orders. Use for order status questions.</skill>\\n<skill name=\\\"refunds\\\">Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.</skill>\\n</available_skills>\\nWhen a task matches a skill, call load_skill with its name before acting. Its instructions and tools arrive in the result.\",\"tools\":[{\"description\":\"Load a skill to get its instructions and tools. Available skills are listed in <available_skills>.\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"enum\":[\"orders\",\"refunds\"],\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"},\"name\":\"load_skill\"},{\"description\":\"The current time.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"get_time\"}]}"
        }
       },
       "events": [
@@ -5437,14 +5427,14 @@
       "output": {
        "ok": false,
        "refused": false,
-       "content": "docs cannot be loaded in this session.",
+       "content": "No skill named \"docs\".",
        "load": {
         "tokens": 0,
         "tools": [],
         "also_loaded": [],
         "evicted": [],
-        "message": "docs cannot be loaded in this session.",
-        "status": "not_allowed",
+        "message": "No skill named \"docs\".",
+        "status": "not_found",
         "skill": "docs"
        }
       },
@@ -5455,7 +5445,7 @@
         "tools": [],
         "tokens": 0,
         "via": "model",
-        "status": "not_allowed"
+        "status": "not_found"
        }
       ]
      },
@@ -5569,6 +5559,408 @@
         "lookup_order",
         "issue_refund"
        ]
+      },
+      "events": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "hidden-skills-look-unknown",
+   "input": {
+    "registry": {
+     "skills": [
+      {
+       "name": "voice",
+       "description": "How to talk to customers. Use for every reply.",
+       "instructions": "Be warm and brief.\nNever promise dates.",
+       "loading": "always"
+      },
+      {
+       "name": "orders",
+       "description": "Look up orders. Use for order status questions.",
+       "instructions": "Always look up the order before answering.",
+       "tools": [
+        "lookup_order"
+       ]
+      },
+      {
+       "name": "refunds",
+       "description": "Issue refunds for damaged, late or wrong orders. Use when a customer asks for money back.",
+       "instructions": "# Refunds\n\n1. Look up the order first.\n2. Refunds over $100 need a human: say so and stop.",
+       "tools": [
+        "issue_refund"
+       ],
+       "requires": [
+        "orders"
+       ],
+       "priority": 70
+      },
+      {
+       "name": "docs",
+       "description": "Answer from the help center. Use for how-to questions.",
+       "instructions": "Search before answering. Cite the article title.",
+       "tools": [
+        "search_docs",
+        "draft_reply"
+       ],
+       "priority": 30,
+       "resources": [
+        "references/faq.md"
+       ]
+      },
+      {
+       "name": "admin",
+       "description": "Account administration.",
+       "instructions": "Only for verified staff.",
+       "tools": [
+        "reset_account"
+       ],
+       "loading": "manual"
+      },
+      {
+       "name": "billing",
+       "description": "Explain invoices. Use for billing questions.",
+       "instructions": "Explain line by line.",
+       "requires": [
+        "admin"
+       ]
+      },
+      {
+       "name": "shipping",
+       "description": "Shipping status and carriers.",
+       "instructions": "Quote the carrier's tracking page.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "input": {
+          "regex": "\\b[A-Z]-\\d{4}\\b"
+         }
+        }
+       ]
+      },
+      {
+       "name": "escalation",
+       "description": "When to hand off to a human.",
+       "instructions": "Offer a human after any refund.",
+       "loading": "trigger",
+       "triggers": [
+        {
+         "tool_called": "issue_refund"
+        }
+       ],
+       "priority": 80
+      }
+     ],
+     "tools": [
+      {
+       "name": "lookup_order",
+       "description": "Look up an order by id.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      },
+      {
+       "name": "issue_refund",
+       "description": "Refund an order.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "number",
+          "minimum": 0.5
+         }
+        },
+        "required": [
+         "order_id",
+         "amount"
+        ]
+       }
+      },
+      {
+       "name": "search_docs",
+       "description": "Search the help center.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "query"
+        ]
+       }
+      },
+      {
+       "name": "draft_reply",
+       "description": "Draft a reply to the customer.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      },
+      {
+       "name": "reset_account",
+       "description": "Reset an account.",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      {
+       "name": "get_time",
+       "description": "The current time.",
+       "input_schema": {
+        "type": "object"
+       }
+      }
+     ],
+     "options": {
+      "instructions": "You are a support agent for Acme.\nAnswer in English.",
+      "ambient": [
+       "get_time"
+      ],
+      "allow": [
+       "orders",
+       "refunds",
+       "admin",
+       "billing"
+      ]
+     }
+    },
+    "steps": [
+     {
+      "op": "call",
+      "tool": "reset_account",
+      "args": {}
+     },
+     {
+      "op": "call",
+      "tool": "load_skill",
+      "args": {
+       "name": "docs"
+      }
+     },
+     {
+      "op": "call",
+      "tool": "load_skill",
+      "args": {
+       "name": "nope"
+      }
+     },
+     {
+      "op": "call",
+      "tool": "load_skill",
+      "args": {
+       "name": "billing"
+      }
+     },
+     {
+      "op": "call",
+      "tool": "search_docs",
+      "args": {
+       "query": "x"
+      }
+     },
+     {
+      "op": "load",
+      "skill": "docs"
+     },
+     {
+      "op": "load",
+      "skill": "admin"
+     },
+     {
+      "op": "call",
+      "tool": "reset_account",
+      "args": {}
+     }
+    ]
+   },
+   "expect": {
+    "registry_digest": "sha256:f73f0355019291a095b347259e3841d7e9c3b41a5ae5974df726129c84152e5c",
+    "steps": [
+     {
+      "output": {
+       "ok": false,
+       "refused": true,
+       "content": "reset_account cannot be used in this session.",
+       "error": {
+        "type": "context.tool_not_loaded",
+        "message": "reset_account cannot be used in this session."
+       }
+      },
+      "events": []
+     },
+     {
+      "output": {
+       "ok": false,
+       "refused": false,
+       "content": "No skill named \"docs\".",
+       "load": {
+        "tokens": 0,
+        "tools": [],
+        "also_loaded": [],
+        "evicted": [],
+        "message": "No skill named \"docs\".",
+        "status": "not_found",
+        "skill": "docs"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "docs",
+        "tools": [],
+        "tokens": 0,
+        "via": "model",
+        "status": "not_found"
+       }
+      ]
+     },
+     {
+      "output": {
+       "ok": false,
+       "refused": false,
+       "content": "No skill named \"nope\".",
+       "load": {
+        "tokens": 0,
+        "tools": [],
+        "also_loaded": [],
+        "evicted": [],
+        "message": "No skill named \"nope\".",
+        "status": "not_found",
+        "skill": "nope"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "nope",
+        "tools": [],
+        "tokens": 0,
+        "via": "model",
+        "status": "not_found"
+       }
+      ]
+     },
+     {
+      "output": {
+       "ok": false,
+       "refused": false,
+       "content": "billing requires admin, which cannot be loaded in this session.",
+       "load": {
+        "tokens": 0,
+        "tools": [],
+        "also_loaded": [],
+        "evicted": [],
+        "message": "billing requires admin, which cannot be loaded in this session.",
+        "status": "not_allowed",
+        "skill": "billing"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "billing",
+        "tools": [],
+        "tokens": 0,
+        "via": "model",
+        "status": "not_allowed"
+       }
+      ]
+     },
+     {
+      "output": {
+       "ok": false,
+       "refused": false,
+       "content": "There is no tool named \"search_docs\".",
+       "error": {
+        "type": "context.tool_unknown",
+        "message": "There is no tool named \"search_docs\"."
+       }
+      },
+      "events": []
+     },
+     {
+      "output": {
+       "result": {
+        "tokens": 0,
+        "tools": [],
+        "also_loaded": [],
+        "evicted": [],
+        "message": "docs cannot be loaded in this session.",
+        "status": "not_allowed",
+        "skill": "docs"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "docs",
+        "tools": [],
+        "tokens": 0,
+        "via": "manual",
+        "status": "not_allowed"
+       }
+      ]
+     },
+     {
+      "output": {
+       "result": {
+        "tokens": 69,
+        "tools": [
+         "reset_account"
+        ],
+        "also_loaded": [],
+        "evicted": [],
+        "message": null,
+        "status": "loaded",
+        "skill": "admin"
+       }
+      },
+      "events": [
+       {
+        "type": "skill_load",
+        "skill": "admin",
+        "tools": [
+         "reset_account"
+        ],
+        "tokens": 69,
+        "via": "manual",
+        "status": "loaded",
+        "hash": "sha256:7b02ed3541fd56622647bb653a719e7242c8ad6792e34680bb94c88f8c8be37f"
+       }
+      ]
+     },
+     {
+      "output": {
+       "ok": true,
+       "refused": false,
+       "content": "reset_account ok"
       },
       "events": []
      }

@@ -5,8 +5,10 @@
  *     const agent = createAgent({ model, tools: [], middleware: [withSkills(skills)] });
  *
  * Loaded skills live in the private graph state key `_skills` (a `SessionState`), kept out of the agent's input and
- * output, so they survive checkpoints per `thread_id` and no client can write them. The per-conversation `Session` is
- * rebuilt from that key and the messages on every model and tool call.
+ * output, so they survive checkpoints per `thread_id` and the agent's input cannot set them. Graph state can still be
+ * written from outside (`updateState`, a server's thread state endpoint), so every entry read back is checked against
+ * the grant, and code loads (`via: manual`) are checked as model loads: load `manual` skills from your own code each
+ * turn. The per-conversation `Session` is rebuilt from that key and the messages on every model and tool call.
  *
  * @module
  */
@@ -129,9 +131,18 @@ export function skillsSession(
 function sessionFrom(registry: SkillRegistry, state: { readonly messages?: readonly unknown[] }, key: string): Session {
   const saved = (state as Record<string, unknown>)[key] as SessionState | undefined;
   return registry.session({
-    ...(saved?.v === 1 && { state: saved }),
+    ...(saved?.v === 1 && { state: asModelLoads(saved) }),
     ...(state.messages && { messages: state.messages }),
   });
+}
+
+/**
+ * Graph state can be written from outside the graph (LangGraph's `update_state`, or a server's thread state
+ * endpoint), so code loads (`via: manual`) read back from it are checked as model loads: only skills the model may
+ * load are restored. Load `manual` skills from your own code on every turn instead of relying on graph state.
+ */
+function asModelLoads(state: SessionState): SessionState {
+  return { ...state, loaded: state.loaded.map((e) => (e.via === "manual" ? { ...e, via: "model" } : e)) };
 }
 
 /**

@@ -462,6 +462,27 @@ class SkillRegistry:
         except SpecError as err:
             raise SpecError(err.issues, code="context.skills_invalid", subject="skills") from err
         over: list[SpecIssue] = []
+        # Under a pack grant, a tenant skill binds only its own tools, ambient tools and tools a granted pack skill
+        # binds: naming a tool only hidden pack skills bind would reach past the grant.
+        base_allow = self.options.allow
+        if base_allow is not None:
+            reachable = {_as_tool(t).name for t in tools}
+            reachable.update(n for n in self.tools if not self.owners_of(n))
+            for s in self:
+                if all(n in base_allow for n in self.closure(s.name)):
+                    reachable.update(s.tools)
+            for entry in skills:
+                name = entry.name if isinstance(entry, Skill) else entry["name"]
+                for t in internals.skills[name].tools:
+                    if t not in reachable:
+                        over.append(
+                            SpecIssue(
+                                path="tools",
+                                code="context.not_allowed",
+                                message=f'Skill "{name}" binds "{t}", which only skills outside the pack\'s allow '
+                                "bind.",
+                            )
+                        )
         for entry in skills:
             skill = internals.skills[entry.name if isinstance(entry, Skill) else entry["name"]]
             if skill.budget is None:
@@ -559,6 +580,15 @@ def _resolve(o: Mapping[str, Any], i: _Internals, ceiling: Sequence[str] | None 
                     reserved, f'Tool name "{reserved}" is reserved for Context\'s built-in tool. Rename your tool.'
                 )
             )
+    if o.get("tool_name") in (SEARCH_TOOL, RESOURCE_TOOL):
+        issues.append(
+            SpecIssue(
+                path="tool_name",
+                code="context.options_invalid",
+                message=f'tool_name "{o.get("tool_name")}" is the name of another built-in tool. '
+                "Choose a different name.",
+            )
+        )
     for key in ("always", "required", "allow"):
         given: Sequence[str] = o.get(key) or ()
         for n in given:

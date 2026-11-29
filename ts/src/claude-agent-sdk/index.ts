@@ -76,7 +76,8 @@ export function withSkills(registry: SkillRegistry, options: ClaudeSkillsOptions
   const session = sessionFor(registry, options.session);
   const loadServer = options.serverName ?? "skills";
   const servers = new Map<string, string>();
-  for (const name of registry.names) {
+  // Only skills this session may load get a server: a skill outside `allow` is never registered with the SDK.
+  for (const name of session.granted) {
     if (registry.get(name).tools.length > 0) servers.set(name, `skill-${name}`);
   }
   if ([...servers.values()].includes(loadServer)) {
@@ -120,13 +121,13 @@ export function withSkills(registry: SkillRegistry, options: ClaudeSkillsOptions
         const skill = serverToSkill.get(pre.mcp_server.name);
         if (skill === undefined) return {};
         const tool = pre.tool_name.slice(`mcp__${pre.mcp_server.name}__`.length);
-        if (session.isBound(tool)) return {};
-        const owners = registry.ownersOf(tool);
+        const reason = session.refusal(tool);
+        if (reason === undefined && session.isBound(tool)) return {};
         return {
           hookSpecificOutput: {
             hookEventName: "PreToolUse",
             permissionDecision: "deny",
-            permissionDecisionReason: `${tool} is not available. Load the ${owners[0] ?? skill} skill first.`,
+            permissionDecisionReason: reason ?? `${tool} cannot be used in this session.`,
           },
         };
       },

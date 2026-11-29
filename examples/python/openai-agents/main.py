@@ -23,7 +23,7 @@ async def main() -> None:
     agent = with_skills(skills, Agent(name="support", instructions="You are a support agent.", model=model))
     session = skills.session()  # one per conversation; keep it for the next turn
     result = await Runner.run(
-        agent, "My order A-1001 arrived damaged.", context=session, run_config=run_options(skills)
+        agent, "My order A-1001 arrived damaged.", context=session, run_config=run_options(session)
     )  # a call to an unloaded tool is a refusal the model reads
     # endregion
 

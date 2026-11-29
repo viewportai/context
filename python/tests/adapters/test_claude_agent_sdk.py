@@ -120,3 +120,23 @@ async def test_any_live_session_is_accepted_even_with_option_overrides() -> None
     ctx = with_skills(reg, session=live)
     assert ctx.session is live
     assert ctx.session.has("docs")
+
+
+async def test_servers_only_for_granted_skills_and_denials_never_name_a_hidden_one() -> None:
+    from viewportai.context.testing import fake_skills, fake_tool
+
+    reg = fake_skills(
+        {
+            "public": {"description": "Public.", "tools": ["pub_tool", "shared"]},
+            "admin": {"description": "Admin.", "tools": ["admin_wipe", "shared"]},
+        },
+        tools=[fake_tool(n) for n in ("pub_tool", "shared", "admin_wipe")],
+        allow=["public"],
+    )
+    ctx = with_skills(reg)
+    assert list(ctx.servers) == ["public"]
+    assert "skill-admin" not in ctx.options["mcp_servers"]
+    hook = ctx.options["hooks"]["PreToolUse"][-1].hooks[0]
+    denied = await hook({"hook_event_name": "PreToolUse", "tool_name": "mcp__skill-public__shared"}, "t", None)
+    reason = denied["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason == "shared is not available. Load the public skill first."

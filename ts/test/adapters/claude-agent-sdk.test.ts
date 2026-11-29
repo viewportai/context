@@ -144,3 +144,22 @@ describe("claude-agent-sdk: withSkills", () => {
     expect(withSkills(reg, { session }).session).toBe(session);
   });
 });
+
+describe("the grant", () => {
+  it("registers servers only for granted skills and never names a hidden one in a denial", async () => {
+    const { fakeSkills, fakeTool } = await import("../../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        public: { description: "Public.", tools: ["pub_tool", "shared"] },
+        admin: { description: "Admin.", tools: ["admin_wipe", "shared"] },
+      },
+      { tools: ["pub_tool", "shared", "admin_wipe"].map((n) => fakeTool(n)), allow: ["public"] },
+    );
+    const ctx = withSkills(reg);
+    expect([...ctx.servers.keys()]).toEqual(["public"]);
+    expect(Object.keys(ctx.options.mcpServers ?? {})).not.toContain("skill-admin");
+    const [deny] = await preToolUse(ctx.options.hooks?.PreToolUse, "shared", "skill-public");
+    expect(JSON.stringify(deny)).toContain("shared is not available. Load the public skill first.");
+    expect(JSON.stringify(deny)).not.toContain("admin");
+  });
+});

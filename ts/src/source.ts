@@ -85,6 +85,12 @@ export function fromDir(root: string, options: DirOptions = {}): SkillSource {
           throw new ContextError("context.source_too_large", `More than ${MAX_DIRS} directories under "${root}".`);
         }
         const entries = (await fs.readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1));
+        if (dir === realRoot && entries.some((e) => e.name === "SKILL.md")) {
+          throw new ContextError(
+            "context.source_is_skill",
+            `"${root}" is a skill folder (it has a SKILL.md). Point at the folder that contains your skill folders.`,
+          );
+        }
         if (dir !== realRoot && entries.some((e) => e.name === "SKILL.md" && (e.isFile() || e.isSymbolicLink()))) {
           found.push(await readSkillDir(fs, path, realRoot, dir));
           return; // a skill directory's subfolders are its resources

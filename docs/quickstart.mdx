@@ -12,7 +12,7 @@ cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
 cd context && make setup && make build
 ```
 
-Context builds against a checkout of core next to it (Node 22.6+ with corepack, Python 3.11+,
+Context builds against a checkout of core next to it (Node 22.18 or later with corepack, Python 3.11+,
 [uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this needs access to `viewportai/core` and
 `viewportai/context`.
 

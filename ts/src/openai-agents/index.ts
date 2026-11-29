@@ -20,7 +20,7 @@ import {
   type TextOutput,
   tool,
 } from "@openai/agents";
-import { Session, type SkillRegistry, type Tool, type ToolContext, ToolNotLoaded } from "../index.js";
+import { Session, SkillRegistry, type Tool, type ToolContext } from "../index.js";
 
 /** Options for {@link withSkills}. */
 export interface OpenAIAgentsSkillsOptions<TContext> {
@@ -90,10 +90,13 @@ export function withSkills<TContext = Session, TOutput extends AgentOutputType =
  * with these options the model gets Context's refusal ("issue_refund is not available. Load the refunds skill
  * first.") and can recover. Spread them into `run()` next to your context. Other tool errors keep the SDK's message.
  *
- *     await run(agent, input, { context: session, ...runOptions(skills) });
+ * Pass the conversation's session (or a registry, for its default grant): the refusal names only skills the model
+ * may load in it, and a tool outside its grant gets the SDK's own not-found message, like a name that does not exist.
+ *
+ *     await run(agent, input, { context: session, ...runOptions(session) });
  */
 export function runOptions<A extends { kind: string; toolName: string; defaultMessage: string }>(
-  registry: SkillRegistry,
+  skills: Session | SkillRegistry,
   options: {
     /** Your own formatter: it handles every error that is not a call to a tool of an unloaded skill. */
     toolErrorFormatter?: (args: A) => Promise<string | undefined> | string | undefined;
@@ -102,12 +105,12 @@ export function runOptions<A extends { kind: string; toolName: string; defaultMe
   toolNotFoundBehavior: "return_error_to_model";
   toolErrorFormatter: (args: A) => Promise<string | undefined> | string | undefined;
 } {
+  const view = skills instanceof SkillRegistry ? skills.session() : skills;
   return {
     toolNotFoundBehavior: "return_error_to_model",
     toolErrorFormatter: (args) => {
-      if (args.kind === "tool_not_found" && registry.tools.has(args.toolName)) {
-        return new ToolNotLoaded(args.toolName, registry.ownersOf(args.toolName)).message;
-      }
+      const refusal = args.kind === "tool_not_found" ? view.refusal(args.toolName) : undefined;
+      if (refusal !== undefined) return refusal;
       return options.toolErrorFormatter ? options.toolErrorFormatter(args) : args.defaultMessage;
     },
   };

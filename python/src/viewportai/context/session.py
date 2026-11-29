@@ -202,6 +202,8 @@ class _Plan:
     instructions_tokens: int
     static_skill_tokens: int
     bindable: list[str]
+    granted: frozenset[str]
+    """Skills inside the grant with everything they require: the only skills any path can load in this session."""
     """Tools bound by at least one skill, sorted."""
     trigger_skills: list[Skill]
     builtin_tokens: dict[str, int]
@@ -323,12 +325,13 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
 
     # Static skills: `always` by priority desc then name, each preceded by its dependencies. `allow` is the grant: a
     # skill marked `loading: always` loads only when it and everything it requires are inside it.
-    def granted(n: str) -> bool:
+    def granted_name(n: str) -> bool:
         return o.allow is None or n in o.allow
 
+    granted = frozenset(s.name for s in registry if all(granted_name(d) for d in registry.closure(s.name)))
     marked = [s.name for s in registry if s.loading == "always" and s.name not in o.always]
     always = sorted(
-        (n for n in (*o.always, *marked) if all(granted(d) for d in registry.closure(n))),
+        (n for n in (*o.always, *marked) if all(granted_name(d) for d in registry.closure(n))),
         key=lambda n: (-registry.get(n).priority, n),
     )
     statics: list[_Entry] = []
@@ -387,11 +390,13 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
         instructions=instructions,
         instructions_tokens=count(instructions) if instructions else 0,
         static_skill_tokens=sum(e.tokens for e in statics),
-        bindable=sorted(n for n in registry.tools if registry.owners_of(n)),
+        # Only tools a granted skill binds are declared to the provider, so a skill outside `allow` leaks nothing.
+        bindable=sorted(n for n in registry.tools if any(s in granted for s in registry.owners_of(n))),
+        granted=granted,
         trigger_skills=[
             s
             for s in registry
-            if s.loading == "trigger" and all(n in static_set or granted(n) for n in registry.closure(s.name))
+            if s.loading == "trigger" and all(n in static_set or granted_name(n) for n in registry.closure(s.name))
         ],
         builtin_tokens={b["name"]: count_tool(counter, b) for b in builtins},
         registry=registry,
@@ -487,6 +492,23 @@ class Session:
 
     def __contains__(self, name: object) -> bool:
         return name in self._names
+
+    @property
+    def granted(self) -> list[str]:
+        """Skills this session may load by any path (model, code, triggers, router), sorted: inside ``allow`` with
+        everything they require. Adapters build per-skill structures from this, never from the whole registry."""
+        return sorted(self._plan.granted)
+
+    def refusal(self, tool: str) -> str | None:
+        """The refusal the model gets for calling ``tool`` now, exactly as the guard words it, or ``None`` when the
+        tool is callable or unknown to this session (hidden tools are unknown). Adapters that refuse outside the guard
+        use it."""
+        if tool not in self._tool_index()[1] or tool not in self.registry.tools:
+            return None
+        if not self.is_bound(tool):
+            return ToolNotLoaded(tool, self._granted_owners(tool)).message
+        loaded_now = self._pending.get(tool)
+        return None if loaded_now is None else ToolNotLoaded(tool, [], next_step=loaded_now).message
 
     def is_bound(self, tool: str) -> bool:
         """True if the tool is callable now: built in, ambient, or bound by a loaded skill."""
@@ -776,8 +798,13 @@ class Session:
         with self._lock:
             if self._tools is None:
                 builtins = [self._builtin_tool(b) for b in self._plan.builtins]
+                # Ambient tools and tools a granted skill binds: a tool only skills outside `allow` bind is never
+                # registered.
+                bindable = {*self._plan.bindable, *self.registry.ambient}
                 rest = [
-                    wrap_tool(_recorded_once(self.registry.tools[n]), self.guard) for n in sorted(self.registry.tools)
+                    wrap_tool(_recorded_once(self.registry.tools[n]), self.guard)
+                    for n in sorted(self.registry.tools)
+                    if n in bindable or not self.registry.owners_of(n)
                 ]
                 tools = [*builtins, *rest]
                 self._tools = (tools, {t.name: t for t in tools})
@@ -790,10 +817,10 @@ class Session:
 
             async def execute(args: object, ctx: ToolContext | None) -> object:
                 if not self.is_bound(tool.name):
-                    raise ToolNotLoaded(tool.name, self.registry.owners_of(tool.name))
+                    raise ToolNotLoaded(tool.name, self._granted_owners(tool.name))
                 loaded_now = self._pending.get(tool.name)
                 if loaded_now is not None:
-                    raise ToolNotLoaded(tool.name, self.registry.owners_of(tool.name), next_step=loaded_now)
+                    raise ToolNotLoaded(tool.name, self._granted_owners(tool.name), next_step=loaded_now)
                 result = await tool.execute(args, ctx)
                 self._record_call(tool.name, emit_events=True)
                 return result
@@ -851,6 +878,11 @@ class Session:
         if via == "trigger":
             return any(t.name == e["name"] for t in self._plan.trigger_skills)
         return bool(via == "manual")
+
+    def _granted_owners(self, tool: str) -> list[str]:
+        """Skills binding ``tool`` that the model may load: refusals never point the model at a load that would
+        fail."""
+        return [s for s in self.registry.owners_of(tool) if s in self._plan.loadable_set]
 
     def _outside_grant(self, name: str) -> str | None:
         """The first skill in ``name``'s closure that is outside ``allow`` and not static, if any."""
@@ -1075,7 +1107,9 @@ class Session:
         reg = self.registry
         if name not in plan.loadable_set:
             status: LoadStatus = "not_allowed"
-            if name not in reg:
+            # A skill outside the grant (or needing one outside it) is answered exactly like a name that does not
+            # exist, so the model cannot learn which hidden skills a registry holds. Code loads still get not_allowed.
+            if name not in reg or name not in plan.granted:
                 status = "not_found"
                 hint = did_you_mean(name, [s.name for s in plan.loadable])
                 message = f'No skill named "{name}".{suggest(hint)}'

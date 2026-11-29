@@ -169,7 +169,8 @@ def with_skills(
     """
     sess = _session_for(registry, session)
     servers: dict[str, str] = {}
-    for name in registry.names:
+    # Only skills this session may load get a server: a skill outside `allow` is never registered with the SDK.
+    for name in sess.granted:
         if registry.get(name).tools:
             servers[name] = f"skill-{name}"
     if server_name in servers.values():
@@ -191,19 +192,17 @@ def with_skills(
         if input_.get("hook_event_name") != "PreToolUse":
             return {}
         full = str(input_.get("tool_name", ""))
-        for prefix, skill in prefixes.items():
+        for prefix in prefixes:
             if full.startswith(prefix):
                 tool = full[len(prefix) :]
-                if sess.is_bound(tool):
+                reason = sess.refusal(tool)
+                if reason is None and sess.is_bound(tool):
                     return {}
-                owners = registry.owners_of(tool)
                 return {
                     "hookSpecificOutput": {
                         "hookEventName": "PreToolUse",
                         "permissionDecision": "deny",
-                        "permissionDecisionReason": (
-                            f"{tool} is not available. Load the {owners[0] if owners else skill} skill first."
-                        ),
+                        "permissionDecisionReason": reason or f"{tool} cannot be used in this session.",
                     }
                 }
         return {}

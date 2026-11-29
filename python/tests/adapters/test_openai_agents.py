@@ -174,3 +174,29 @@ async def test_run_history_items_replay_and_a_users_formatter_is_composed() -> N
     registry_tool = types.SimpleNamespace(kind="tool_not_found", tool_name="issue_refund", default_message="x")
     assert config.tool_error_formatter(registry_tool) == "issue_refund is not available. Load the refunds skill first."
     assert seen == ["tool_exception", "tool_not_found"]
+
+
+def test_run_options_refuse_with_loadable_skills_and_hide_hidden_tools() -> None:
+    from viewportai.context.testing import fake_skills, fake_tool
+
+    reg = fake_skills(
+        {
+            "public": {"description": "Public.", "tools": ["pub_tool"]},
+            "ops": {"description": "Ops.", "tools": ["export_all"], "loading": "manual"},
+            "admin": {"description": "Admin.", "tools": ["admin_wipe"]},
+        },
+        tools=[fake_tool(n) for n in ("pub_tool", "export_all", "admin_wipe")],
+        allow=["public", "ops"],
+    )
+
+    def fmt(skills: Any, tool_name: str) -> Any:
+        args = types.SimpleNamespace(kind="tool_not_found", tool_name=tool_name, default_message="SDK: not found")
+        return run_options(skills).tool_error_formatter(args)
+
+    s = reg.session()
+    assert fmt(s, "pub_tool") == "pub_tool is not available. Load the public skill first."
+    assert fmt(s, "export_all") == "export_all cannot be used in this session."
+    assert fmt(s, "admin_wipe") == "SDK: not found"
+    assert fmt(s, "zzz") == "SDK: not found"
+    assert fmt(reg.session(allow=["ops"]), "pub_tool") == "SDK: not found"
+    assert fmt(reg, "admin_wipe") == "SDK: not found"

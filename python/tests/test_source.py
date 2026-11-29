@@ -53,9 +53,11 @@ def test_recursive_scan(tmp_path: Path) -> None:
     assert len(found) == 1
 
 
-def test_root_skill_md_is_not_a_skill(tmp_path: Path) -> None:
+def test_a_root_with_a_skill_md_is_refused_not_read_as_empty(tmp_path: Path) -> None:
     (tmp_path / "SKILL.md").write_text("---\nname: x\ndescription: X.\n---\n")
-    assert from_dir(tmp_path).read() == []
+    with pytest.raises(ContextError) as info:
+        from_dir(tmp_path).read()
+    assert info.value.code == "context.source_is_skill"
 
 
 def test_symlink_outside_root_is_refused(tmp_path: Path) -> None:

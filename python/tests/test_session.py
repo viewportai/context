@@ -364,11 +364,12 @@ async def test_session_overrides_and_allow_list() -> None:
     r = support_skills()
     s = r.session(allow=["docs"], tool_name="activate_skill", budget=5000)
     assert [x.name for x in s.loadable] == ["docs"]
-    assert (await s.call("activate_skill", name="orders")).load.status == "not_allowed"  # type: ignore[union-attr]
+    # Outside the grant looks unknown to the model.
+    assert (await s.call("activate_skill", name="orders")).load.status == "not_found"  # type: ignore[union-attr]
     blocked = await r.session(allow=["orders"]).call("load_skill", name="refunds")
     assert blocked.load is not None
-    assert blocked.load.status == "not_allowed"
-    assert "requires" in blocked.content or "cannot be loaded" in blocked.content
+    assert blocked.load.status == "not_found"
+    assert blocked.content == 'No skill named "refunds".'
     plain = Tool(name="x", input_schema={"type": "object"}, execute=lambda args, ctx: ToolContext)
     assert plain.name == "x"
 
