@@ -120,7 +120,9 @@ class SessionOptions(TypedDict, total=False):
     required: Sequence[str]
     """Skills that are never evicted once loaded."""
     allow: Sequence[str]
-    """If set, the model may only load these skills (and only if their ``requires`` are allowed too)."""
+    """If set, the grant: only these skills load, by any path (model, code, triggers, router, ``always``, restored
+    state), and only if everything they require is in it too. A session or a ``configure``-d registry can only narrow
+    the grant it derives from (intersection); ``extend`` can add only its own new skills."""
     resources: bool
     """Enable the ``read_skill_resource`` tool."""
     tool_name: str

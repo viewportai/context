@@ -228,8 +228,8 @@ evicted: []                    # only with on_over_budget: "evict" (section 6.4)
 message: null                  # a model-readable explanation when status is not loaded
 ```
 
-`not_allowed` means the skill exists but this session may not load it from the model: `loading: manual` skills, and
-skills outside a session `allow=[...]` list. They are also absent from the catalog and the enum. `LoadResult` is
+`not_allowed` means the skill exists but this session may not load it: from the model, `loading: manual` skills and
+skills outside a session `allow=[...]` list; from code (`session.load`), skills outside `allow`. They are also absent from the catalog and the enum. `LoadResult` is
 provider-neutral; the renderer turns it into provider blocks (for example `tool_reference` under `expose: "deferred"`,
 section 6.5).
 
@@ -1012,7 +1012,7 @@ conformance vectors where the behavior is observable across them.
 - Load-time budget floor: base instructions, static skills, the catalog at name-only level, loaded content and
   counted tools must fit `input_tokens` (the catalog can degrade at prompt time, so it is counted at its floor).
 - `allow` and `loading: manual` apply across the whole `requires` closure: a skill is loadable by the model only if
-  every skill it requires is too (or already static).
+  every skill it requires is too (or already static). `allow` binds every other path the same way (2026-11-28).
 - Skills are never dropped at prompt time: a skill's instructions and its tool binding must agree, so skills enter and
   leave only through `load` and `unload`; only turn extras and catalog entries give way to the budget.
 - `Prompt.stableToolNames` (tools declared up front for the current expose mode) and `ExtraSection.priority`
@@ -1091,6 +1091,19 @@ Read from the installed SDKs' type definitions and source, and tested against th
   names the `all-upfront` baseline, and names Anthropic tool search with `defer_loading` as a comparable approach it
   does not measure. `make bench` writes to the untracked `bench/out/`; `make bench-update` refreshes the committed
   reports, so running the benchmark never dirties the tree.
+
+### 2026-11-28: the grant binds every load path
+
+- **`allow` is the eligibility boundary, not a model-only filter.** A skill marked `loading: always` loads only when
+  it and everything it requires are inside `allow` ("always, if allowed"); `session.load` from code returns
+  `not_allowed` with the same message shape as a refused `load_skill`; trigger skills outside the grant never fire;
+  restored state entries outside it are rejected, `manual` ones included. An explicit `always` option naming a skill
+  outside `allow` (or needing one) is an options error, because it contradicts the grant; resolved `always` holds only
+  the explicit list, and `loading: always` skills are read from the current skills, so `extend` can replace one. A
+  derived grant narrows and never widens: a session's or `configure`'s `allow` is intersected with the registry's,
+  and `extend` can grant only the tenant's new skills on top of the pack's grant. Found by dogfooding a
+  multi-tenant host, where a removed capability still bound its tools through `loading: always`. Pinned by the
+  `grant-binds-every-path`, `grant-binds-router-and-replay` and `allow-list` conformance vectors.
 
 ### Known limits
 

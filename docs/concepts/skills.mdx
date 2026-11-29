@@ -91,7 +91,11 @@ object storage. Python sources may implement `read()`, `aread()` or both; use `a
 ## Many tenants, one pack
 
 Build the shared pack once, then give each tenant its own registry. `configure(...)` changes defaults (an allow list,
-a budget) and shares everything. `extend(...)` adds a tenant's own skills and tools on top of the pack: the pack's
+a budget) and shares everything. An allow list is a grant, enforced on every load path: the model's `load_skill`,
+`session.load` from code, triggers, the router, `loading: always` skills, `requires` chains and restored state. Code
+outside the grant gets `not_allowed`, the same status the model gets. A derived grant narrows, never widens: a
+session's or `configure`'s `allow` is intersected with the registry's, and `extend` can grant the tenant's own new
+skills but no pack skill outside the pack's grant. `extend(...)` adds a tenant's own skills and tools on top of the pack: the pack's
 skills, tools and counts are shared by reference, only what is new is validated, and a tenant skill can require pack
 skills and bind pack tools. A tenant skill with a pack skill's name replaces it only with `on_conflict="last_wins"`.
 Caches are keyed on immutable skill and tool values, never on a tenant, so nothing leaks between tenants.

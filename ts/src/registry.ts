@@ -281,7 +281,7 @@ export class SkillRegistry implements Iterable<Skill> {
   configure(options: SessionOptions): SkillRegistry {
     const i = internalsOf(this);
     const r = Object.create(SkillRegistry.prototype) as SkillRegistry;
-    adopt(r, i, resolve({ ...this.options, ...defined(options) }, i));
+    adopt(r, i, resolve({ ...this.options, ...defined(options) }, i, this.options.allow));
     return r;
   }
 
@@ -304,7 +304,9 @@ export class SkillRegistry implements Iterable<Skill> {
     const internals = extendInternals(internalsOf(this), more, { onConflict, ambient });
     let resolved: ResolvedOptions;
     try {
-      resolved = resolve({ ...this.options, ...defined(session) }, internals);
+      // A tenant can grant its own new skills, but never widen the pack's grant over pack skills.
+      const ceiling = this.options.allow && [...this.options.allow, ...(more.skills ?? []).map((s) => s.name)];
+      resolved = resolve({ ...this.options, ...defined(session) }, internals, ceiling);
     } catch (err) {
       if (err instanceof SpecError)
         throw new SpecError(err.issues, { code: "context.skills_invalid", subject: "skills" });
@@ -406,8 +408,16 @@ export function toolTexts(registry: SkillRegistry): string[] {
   return [...registry.tools.values()].map((t) => toolText(toolSchema(t)));
 }
 
-/** Resolve and validate session options against a set of skills. Throws SpecError for unknown names. */
-function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "tools">): ResolvedOptions {
+/**
+ * Resolve and validate session options against a set of skills. Throws SpecError for unknown names. `ceiling` is the
+ * grant of the registry these options derive from (`configure`, `extend`, a session's overrides): `allow` can narrow
+ * it, never widen it, so the result is the intersection.
+ */
+function resolve(
+  o: SessionOptions,
+  i: Pick<Internals, "skills" | "names" | "tools">,
+  ceiling?: readonly string[],
+): ResolvedOptions {
   const issues: SpecIssue[] = [];
   // A registry tool named like a built-in would shadow it, and count as always bound (no guard).
   for (const reserved of [o.toolName ?? "load_skill", SEARCH_TOOL, RESOURCE_TOOL]) {
@@ -430,9 +440,29 @@ function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "too
       }
     }
   }
+  const allow =
+    ceiling === undefined ? o.allow : o.allow === undefined ? ceiling : o.allow.filter((n) => ceiling.includes(n));
+  // `allow` is the grant every load path honors, so an explicit `always` outside it (or needing a skill outside it)
+  // is a contradiction, not a silent drop. A skill marked `loading: always` outside the grant is simply not loaded.
+  if (allow && issues.length === 0) {
+    for (const n of o.always ?? []) {
+      const outside = closureOf(n, i.skills).find((d) => !allow.includes(d));
+      if (outside !== undefined) {
+        issues.push({
+          path: "always",
+          code: "context.not_allowed",
+          message:
+            outside === n
+              ? `always names "${n}", which is outside allow.`
+              : `always names "${n}", which requires "${outside}", outside allow.`,
+        });
+      }
+    }
+  }
   if (issues.length > 0) throw new SpecError(issues, { code: "context.options_invalid", subject: "session options" });
+  // Only the explicit list: skills marked `loading: always` are read from the current skills when a plan is built, so
+  // `extend` can replace one with a skill that is not `always`.
   const always = [...(o.always ?? [])];
-  for (const n of i.names) if ((i.skills.get(n) as Skill).loading === "always" && !always.includes(n)) always.push(n);
   const counters = o.counters ?? {};
   const clients = o.clients ?? {};
   const catalogLimit = o.catalogLimit ?? 64;
@@ -449,7 +479,7 @@ function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "too
     router: resolveRouter(o.router, o.routers ?? {}),
     always,
     required: [...(o.required ?? [])],
-    allow: o.allow ? [...o.allow] : undefined,
+    allow: allow ? [...allow] : undefined,
     resources: o.resources ?? false,
     toolName: o.toolName ?? "load_skill",
     instructions: o.instructions ?? "",
@@ -459,6 +489,18 @@ function resolve(o: SessionOptions, i: Pick<Internals, "skills" | "names" | "too
     sink: o.sink,
     onEvent: o.onEvent,
   });
+}
+
+/** `name` and every skill it requires, transitively (order not significant). */
+function closureOf(name: string, skills: ReadonlyMap<string, Skill>): string[] {
+  const seen = new Set<string>();
+  const visit = (n: string): void => {
+    if (seen.has(n)) return;
+    seen.add(n);
+    for (const dep of skills.get(n)?.requires ?? []) visit(dep);
+  };
+  visit(name);
+  return [...seen];
 }
 
 /** Validate everything and build the registry. Collects every problem into one SpecError. */

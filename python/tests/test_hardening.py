@@ -53,7 +53,7 @@ async def test_restored_state_rejects_entries_that_could_not_have_loaded_that_wa
             "esc": {"description": "Esc.", "loading": "trigger", "triggers": [{"tool_called": "refund"}]},
         },
         tools=[fake_tool("wipe"), fake_tool("refund"), fake_tool("peek")],
-        allow=["refunds", "base"],
+        allow=["refunds", "base", "esc", "admin"],
     )
     s = reg.session(
         state={
@@ -75,6 +75,10 @@ async def test_restored_state_rejects_entries_that_could_not_have_loaded_that_wa
     assert s.missing == ["ghost"]
     assert s.loaded_names == ["base", "refunds", "esc"]
     assert (await s.call("wipe")).refused
+    # A code load (manual) is the host's decision, but only inside the grant.
+    outside = reg.session(allow=["refunds", "base"], state={"v": 1, "loaded": [entry("admin", "manual")]})  # type: ignore[arg-type]
+    assert outside.loaded_names == []
+    assert outside.rejected == ["admin"]
     kept = reg.session(state={"v": 1, "loaded": [entry("admin", "manual")]})  # type: ignore[arg-type]
     assert kept.loaded_names == ["admin"]
     assert kept.rejected == []
@@ -252,3 +256,101 @@ def test_skill_files_are_confined_regular_and_small(tmp_path: Path) -> None:
     with pytest.raises(ContextError) as big:
         load_skills(big_root, config=False, env={})
     assert big.value.code == "context.skill_too_large"
+
+
+def _grant() -> SkillRegistry:
+    return fake_skills(
+        {
+            "a": {"description": "A.", "tools": ["ta"], "loading": "always"},
+            "b": {"description": "B.", "tools": ["tb"], "loading": "always"},
+            "base": {"description": "Base."},
+            "c": {"description": "C.", "tools": ["tc"], "requires": ["base"]},
+            "m": {"description": "M.", "tools": ["tm"], "loading": "manual"},
+            "t": {
+                "description": "T.",
+                "tools": ["tt"],
+                "loading": "trigger",
+                "triggers": [{"input": {"contains": "now"}}],
+            },
+        },
+        tools=[fake_tool(n) for n in ("ta", "tb", "tc", "tm", "tt")],
+    )
+
+
+async def test_allow_filters_always_skills() -> None:
+    s = _grant().session(allow=["a"])
+    assert s.loaded_names == ["a"]
+    assert s.is_bound("ta")
+    assert not s.is_bound("tb")
+    assert (await s.call("tb")).refused
+
+
+def test_code_load_outside_the_grant_is_refused_like_a_model_load() -> None:
+    s = _grant().session(allow=["a"])
+    r = s.load("b")
+    assert r.status == "not_allowed"
+    assert r.message == "b cannot be loaded in this session."
+    assert not s.is_bound("tb")
+    assert "b" not in s
+    assert s.load("m").status == "not_allowed"
+
+
+def test_code_load_whose_requires_leave_the_grant_is_refused() -> None:
+    reg = _grant()
+    s = reg.session(allow=["a", "c", "m"])
+    assert s.load("c").message == "c requires base, which cannot be loaded in this session."
+    assert not s.is_bound("tc")
+    assert s.load("m").status == "loaded"
+    assert reg.session(allow=["a", "c", "base"]).load("c").status == "loaded"
+
+
+def test_triggers_fire_only_inside_the_grant() -> None:
+    reg = _grant()
+    out = reg.session(allow=["a"])
+    out.prompt("do it now")
+    assert "t" not in out
+    inside = reg.session(allow=["a", "t"])
+    inside.prompt("do it now")
+    assert "t" in inside
+
+
+def test_explicit_always_outside_the_grant_is_an_options_error() -> None:
+    reg = _grant()
+    with pytest.raises(SpecError, match='always names "c", which is outside allow'):
+        reg.session(allow=["a"], always=["c"])
+    with pytest.raises(SpecError, match='always names "c", which requires "base", outside allow'):
+        reg.session(allow=["c"], always=["c"])
+
+
+def test_extend_replaces_an_always_skill_and_narrows_allow() -> None:
+    pack = fake_skills({"a": {"description": "A.", "loading": "always"}, "x": {"description": "X."}})
+    replaced = pack.extend(
+        skills=[Skill(name="a", description="A.", instructions="A.", loading="model")], on_conflict="last_wins"
+    )
+    assert replaced.session().loaded_names == []
+    assert pack.extend(skills=[], allow=["x"]).session().loaded_names == []
+    assert pack.session().loaded_names == ["a"]
+
+
+async def test_a_derived_grant_narrows_never_widens() -> None:
+    reg = fake_skills(
+        {
+            "a": {"description": "A.", "tools": ["ta"]},
+            "b": {"description": "B.", "tools": ["tb"]},
+            "c": {"description": "C."},
+        },
+        tools=[fake_tool("ta"), fake_tool("tb")],
+        allow=["a"],
+    )
+    s = reg.session(allow=["a", "b"])
+    assert s.options.allow == ("a",)
+    assert s.load("b").status == "not_allowed"
+    loaded = (await s.call("load_skill", name="b")).load
+    assert loaded is not None
+    assert loaded.status == "not_allowed"
+    assert reg.configure(allow=["b"]).options.allow == ()
+    assert reg.session(allow=["c", "a"]).options.allow == ("a",)
+    with pytest.raises(SpecError, match='allow names "typo", which does not exist'):
+        reg.session(allow=["typo"])
+    tenant = reg.extend(skills=[Skill(name="t", description="T.", instructions="T.")], allow=["a", "b", "t"])
+    assert tenant.options.allow == ("a", "t")

@@ -425,7 +425,9 @@ class SkillRegistry:
             small = skills.configure(budget=4_000, expose="deferred")
         """
         current = {f.name: getattr(self.options, f.name) for f in fields(self.options)}
-        return SkillRegistry.from_internals(self._internals, _resolve({**current, **defined(options)}, self._internals))
+        return SkillRegistry.from_internals(
+            self._internals, _resolve({**current, **defined(options)}, self._internals, ceiling=self.options.allow)
+        )
 
     def extend(
         self,
@@ -451,7 +453,12 @@ class SkillRegistry:
         internals = _extend_internals(self._internals, skills, tools, on_conflict, ambient)
         current = {f.name: getattr(self.options, f.name) for f in fields(self.options)}
         try:
-            resolved = _resolve({**current, **defined(options)}, internals)
+            # A tenant can grant its own new skills, but never widen the pack's grant over pack skills.
+            base = self.options.allow
+            ceiling = (
+                None if base is None else (*base, *(s.name if isinstance(s, Skill) else s["name"] for s in skills))
+            )
+            resolved = _resolve({**current, **defined(options)}, internals, ceiling=ceiling)
         except SpecError as err:
             raise SpecError(err.issues, code="context.skills_invalid", subject="skills") from err
         over: list[SpecIssue] = []
@@ -538,7 +545,10 @@ def _plain_schema(schema: ToolSchema) -> dict[str, Any]:
     return dict(schema)
 
 
-def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
+def _resolve(o: Mapping[str, Any], i: _Internals, ceiling: Sequence[str] | None = None) -> ResolvedOptions:
+    """Resolve and validate session options. ``ceiling`` is the grant of the registry these options derive from
+    (``configure``, ``extend``, a session's overrides): ``allow`` can narrow it, never widen it, so the result is the
+    intersection."""
     """Resolve and validate session options against a set of skills. Raises SpecError for unknown names."""
     issues: list[SpecIssue] = []
     # A registry tool named like a built-in would shadow it, and count as always bound (no guard).
@@ -562,10 +572,30 @@ def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
                         suggestion=hint,
                     )
                 )
+    # `allow` is the grant every load path honors, so an explicit `always` outside it (or needing a skill outside it)
+    # is a contradiction, not a silent drop. A skill marked `loading: always` outside the grant is simply not loaded.
+    given_allow: Sequence[str] | None = o.get("allow")
+    granted: Sequence[str] | None = (
+        given_allow if ceiling is None else ceiling if given_allow is None else [n for n in given_allow if n in ceiling]
+    )
+    if granted is not None and not issues:
+        for n in o.get("always") or ():
+            outside = next((d for d in _closure_of(n, i.skills) if d not in granted), None)
+            if outside is not None:
+                issues.append(
+                    SpecIssue(
+                        path="always",
+                        code="context.not_allowed",
+                        message=f'always names "{n}", which is outside allow.'
+                        if outside == n
+                        else f'always names "{n}", which requires "{outside}", outside allow.',
+                    )
+                )
     if issues:
         raise SpecError(issues, code="context.options_invalid", subject="session options")
+    # Only the explicit list: skills marked `loading: always` are read from the current skills when a plan is built,
+    # so `extend` can replace one with a skill that is not `always`.
     always: list[str] = list(o.get("always") or ())
-    always.extend(n for n in i.names if i.skills[n].loading == "always" and n not in always)
     counters: Mapping[str, CounterFactory] = o.get("counters") or {}
     clients = cast("CounterClients", o.get("clients") or {})
     catalog_limit = o.get("catalog_limit")
@@ -573,7 +603,7 @@ def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
         catalog_limit = 64
     if isinstance(catalog_limit, bool) or not isinstance(catalog_limit, int) or catalog_limit < 0:
         raise ContextError("context.options_invalid", "catalog_limit must be a non-negative integer.")
-    allow = o.get("allow")
+    allow = granted
     return ResolvedOptions(
         budget=to_budget(o.get("budget")),
         counter=memoized(resolve_counter(o.get("counter"), factories=counters, clients=clients)),
@@ -594,6 +624,22 @@ def _resolve(o: Mapping[str, Any], i: _Internals) -> ResolvedOptions:
         sink=o.get("sink"),
         on_event=o.get("on_event"),
     )
+
+
+def _closure_of(name: str, skills: Mapping[str, Skill]) -> list[str]:
+    """``name`` and every skill it requires, transitively (order not significant)."""
+    seen: dict[str, None] = {}
+
+    def visit(n: str) -> None:
+        if n in seen:
+            return
+        seen[n] = None
+        s = skills.get(n)
+        for dep in s.requires if s is not None else ():
+            visit(dep)
+
+    visit(name)
+    return list(seen)
 
 
 def _tool_issue(name: str, message: str) -> SpecIssue:

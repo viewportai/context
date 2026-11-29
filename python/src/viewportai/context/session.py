@@ -273,7 +273,7 @@ def _fail(kind: str, message: str) -> ToolResult:
 
 
 def _model_may_load(s: Skill, o: ResolvedOptions) -> bool:
-    """A model may ask for a skill that is not manual and is inside ``allow`` when set."""
+    """A model may ask for a skill that is not manual and is inside ``allow`` when set (code loads check it too)."""
     return s.loading != "manual" and (o.allow is None or s.name in o.allow)
 
 
@@ -321,8 +321,16 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
     counter = o.counter
     count = counter.count
 
-    # Static skills: `always` by priority desc then name, each preceded by its dependencies.
-    always = sorted(o.always, key=lambda n: (-registry.get(n).priority, n))
+    # Static skills: `always` by priority desc then name, each preceded by its dependencies. `allow` is the grant: a
+    # skill marked `loading: always` loads only when it and everything it requires are inside it.
+    def granted(n: str) -> bool:
+        return o.allow is None or n in o.allow
+
+    marked = [s.name for s in registry if s.loading == "always" and s.name not in o.always]
+    always = sorted(
+        (n for n in (*o.always, *marked) if all(granted(d) for d in registry.closure(n))),
+        key=lambda n: (-registry.get(n).priority, n),
+    )
     statics: list[_Entry] = []
     static_set: set[str] = set()
     for name in always:
@@ -380,7 +388,11 @@ def _plan_for(registry: SkillRegistry) -> _Plan:
         instructions_tokens=count(instructions) if instructions else 0,
         static_skill_tokens=sum(e.tokens for e in statics),
         bindable=sorted(n for n in registry.tools if registry.owners_of(n)),
-        trigger_skills=[s for s in registry if s.loading == "trigger"],
+        trigger_skills=[
+            s
+            for s in registry
+            if s.loading == "trigger" and all(n in static_set or granted(n) for n in registry.closure(s.name))
+        ],
         builtin_tokens={b["name"]: count_tool(counter, b) for b in builtins},
         registry=registry,
     )
@@ -592,14 +604,24 @@ class Session:
 
     def load(self, name: str) -> LoadResult:
         """Load a skill from code (``via: manual``) into the session tier of the system prompt. Synchronous and
-        atomic. Raises ``SkillNotFound`` for unknown names (a code mistake); budget outcomes are returned as values.
+        atomic. Raises ``SkillNotFound`` for unknown names (a code mistake); budget outcomes and a skill outside
+        ``allow`` (``not_allowed``) are returned as values.
 
         ::
 
-            session.load("refunds").status  # "loaded" | "already_loaded" | "over_budget"
+            session.load("refunds").status  # "loaded" | "already_loaded" | "over_budget" | "not_allowed"
         """
         if name not in self.registry:
             raise SkillNotFound(name, did_you_mean(name, self.registry.names))
+        # `allow` binds code too: a skill outside the grant (or needing one outside it) is refused like a model load.
+        outside = self._outside_grant(name)
+        if outside is not None:
+            message = (
+                f"{name} cannot be loaded in this session."
+                if outside == name
+                else f"{name} requires {outside}, which cannot be loaded in this session."
+            )
+            return self._result(True, "manual", LoadResult("not_allowed", name, message=message))
         return self._load(name, "manual", "session", emit_events=True)
 
     def unload(self, name: str) -> bool:
@@ -819,13 +841,23 @@ class Session:
         """Whether a saved entry is consistent with how this session could have loaded it: model and router loads only
         of skills the model may load (not ``manual``, inside ``allow``), trigger loads only of trigger skills.
         ``requires`` entries are re-derived from their dependents, never taken on their own. ``manual`` (code) loads
-        are the host's call, so state that a client can write must never reach ``state=`` unchecked."""
+        are the host's call, so state that a client can write must never reach ``state=`` unchecked. Every entry,
+        ``manual`` included, must be inside ``allow`` with everything it requires."""
+        if self._outside_grant(e["name"]) is not None:
+            return False
         via = e["via"]
         if via in ("model", "router"):
             return e["name"] in self._plan.loadable_set
         if via == "trigger":
             return any(t.name == e["name"] for t in self._plan.trigger_skills)
         return bool(via == "manual")
+
+    def _outside_grant(self, name: str) -> str | None:
+        """The first skill in ``name``'s closure that is outside ``allow`` and not static, if any."""
+        allow = self.options.allow
+        if allow is None:
+            return None
+        return next((n for n in self.registry.closure(name) if n not in self._plan.static_set and n not in allow), None)
 
     def _entry(self, s: Skill, via: Via, tier: Placement, turn: int, hash: str | None = None) -> _Entry:
         text = skill_block(s) if tier == "transcript" else skill_section(s)

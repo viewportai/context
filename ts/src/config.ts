@@ -37,7 +37,11 @@ export interface SessionOptions {
   always?: readonly string[];
   /** Skills that are never evicted once loaded. */
   required?: readonly string[];
-  /** If set, the model may only load these skills (and only if their `requires` are allowed too). */
+  /**
+   * If set, the grant: only these skills load, by any path (model, code, triggers, router, `always`, restored state),
+   * and only if everything they require is in it too. A session or a `configure`d registry can only narrow the grant
+   * it derives from (intersection); `extend` can add only its own new skills.
+   */
   allow?: readonly string[];
   /** Enable the read_skill_resource tool. */
   resources?: boolean;

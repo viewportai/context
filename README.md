@@ -101,6 +101,11 @@ prompt (estimate)
   budget: 670 / 8,000 tokens (ok)
 ```
 
+A session's `allow` list is a grant, enforced on every path that loads a skill: the model's `load_skill`,
+`session.load` from code, triggers, the router, `loading: always`, `requires` chains and restored state. A skill
+outside it, or one that requires a skill outside it, never loads, so its tools stay unbound unless a granted skill or
+`ambient` also binds them.
+
 ## Install
 
 Packages are not on npm/PyPI yet; install from source:

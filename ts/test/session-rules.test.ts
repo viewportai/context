@@ -288,7 +288,7 @@ describe("restoring state", () => {
         refunds: { description: "Refunds.", requires: ["base"], tools: ["refund"] },
         secret: { description: "Secret.", tools: ["peek"] },
       },
-      { tools: [fakeTool("wipe"), fakeTool("refund"), fakeTool("peek")], allow: ["refunds", "base"] },
+      { tools: [fakeTool("wipe"), fakeTool("refund"), fakeTool("peek")], allow: ["refunds", "base", "admin"] },
     );
     const entry = (name: string, via: string) => ({ name, hash: "sha256:x", via });
     const s = reg.session({
@@ -305,9 +305,112 @@ describe("restoring state", () => {
     expect(s.rejected).toEqual(["admin", "secret", "base"]);
     expect(s.loadedNames).toEqual(["base", "refunds"]);
     expect((await s.call("wipe", {})).refused).toBe(true);
-    // A code load (manual) is the host's decision and is kept.
-    expect(reg.session({ state: { v: 1, loaded: [entry("admin", "manual")] } as never }).loadedNames).toEqual([
-      "admin",
-    ]);
+    // A code load (manual) is the host's decision, but only inside the grant.
+    const outside = reg.session({
+      allow: ["refunds", "base"],
+      state: { v: 1, loaded: [entry("admin", "manual")] } as never,
+    });
+    expect(outside.loadedNames).toEqual([]);
+    expect(outside.rejected).toEqual(["admin"]);
+    const kept = reg.session({ state: { v: 1, loaded: [entry("admin", "manual")] } as never });
+    expect(kept.loadedNames).toEqual(["admin"]);
+  });
+});
+
+describe("allow is the grant on every load path", () => {
+  const grant = async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    return fakeSkills(
+      {
+        a: { description: "A.", tools: ["ta"], loading: "always" },
+        b: { description: "B.", tools: ["tb"], loading: "always" },
+        base: { description: "Base." },
+        c: { description: "C.", tools: ["tc"], requires: ["base"] },
+        m: { description: "M.", tools: ["tm"], loading: "manual" },
+        t: { description: "T.", tools: ["tt"], loading: "trigger", triggers: [{ input: { contains: "now" } }] },
+      },
+      { tools: ["ta", "tb", "tc", "tm", "tt"].map((n) => fakeTool(n)) },
+    );
+  };
+
+  it("loads a `loading: always` skill only inside the grant", async () => {
+    const s = (await grant()).session({ allow: ["a"] });
+    expect(s.loadedNames).toEqual(["a"]);
+    expect(s.isBound("ta")).toBe(true);
+    expect(s.isBound("tb")).toBe(false);
+    expect((await s.call("tb", {})).refused).toBe(true);
+  });
+
+  it("refuses a code load outside the grant, with the model's status, and binds nothing", async () => {
+    const s = (await grant()).session({ allow: ["a"] });
+    const r = s.load("b");
+    expect(r.status).toBe("not_allowed");
+    expect(r.message).toBe("b cannot be loaded in this session.");
+    expect(s.isBound("tb")).toBe(false);
+    expect(s.has("b")).toBe(false);
+    expect(s.load("m").status).toBe("not_allowed");
+  });
+
+  it("refuses a code load whose requires leave the grant, and keeps manual loads inside it", async () => {
+    const reg = await grant();
+    const s = reg.session({ allow: ["a", "c", "m"] });
+    expect(s.load("c").message).toBe("c requires base, which cannot be loaded in this session.");
+    expect(s.isBound("tc")).toBe(false);
+    expect(s.load("m").status).toBe("loaded");
+    expect(reg.session({ allow: ["a", "c", "base"] }).load("c").status).toBe("loaded");
+  });
+
+  it("fires triggers only inside the grant", async () => {
+    const reg = await grant();
+    const out = reg.session({ allow: ["a"] });
+    out.prompt("do it now");
+    expect(out.has("t")).toBe(false);
+    const inside = reg.session({ allow: ["a", "t"] });
+    inside.prompt("do it now");
+    expect(inside.has("t")).toBe(true);
+  });
+
+  it("treats an explicit always outside the grant as an options error", async () => {
+    const reg = await grant();
+    expect(() => reg.session({ allow: ["a"], always: ["c"] })).toThrow(/always names "c", which is outside allow/);
+    expect(() => reg.session({ allow: ["c"], always: ["c"] })).toThrow(
+      /always names "c", which requires "base", outside allow/,
+    );
+  });
+});
+
+describe("extend and always", () => {
+  it("lets a tenant replace a `loading: always` skill, and narrow allow, without the pack's always following it", async () => {
+    const { fakeSkills } = await import("../src/testing/index.js");
+    const pack = fakeSkills({ a: { description: "A.", loading: "always" }, x: { description: "X." } });
+    const replaced = pack.extend(
+      { skills: [{ name: "a", description: "A.", instructions: "A.", loading: "model" }] },
+      { onConflict: "last_wins" },
+    );
+    expect(replaced.session().loadedNames).toEqual([]);
+    expect(pack.extend({ skills: [] }, { allow: ["x"] }).session().loadedNames).toEqual([]);
+    expect(pack.session().loadedNames).toEqual(["a"]);
+  });
+});
+
+describe("a derived grant narrows, never widens", () => {
+  it("intersects a session's or configure's allow with the registry's, and lets extend grant only new skills", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      { a: { description: "A.", tools: ["ta"] }, b: { description: "B.", tools: ["tb"] }, c: { description: "C." } },
+      { tools: [fakeTool("ta"), fakeTool("tb")], allow: ["a"] },
+    );
+    const s = reg.session({ allow: ["a", "b"] });
+    expect(s.options.allow).toEqual(["a"]);
+    expect(s.load("b").status).toBe("not_allowed");
+    expect((await s.call("load_skill", { name: "b" })).load?.status).toBe("not_allowed");
+    expect(reg.configure({ allow: ["b"] }).options.allow).toEqual([]);
+    expect(reg.session({ allow: ["c", "a"] }).options.allow).toEqual(["a"]);
+    expect(() => reg.session({ allow: ["typo"] })).toThrow(/allow names "typo", which does not exist/);
+    const tenant = reg.extend(
+      { skills: [{ name: "t", description: "T.", instructions: "T." }] },
+      { allow: ["a", "b", "t"] },
+    );
+    expect(tenant.options.allow).toEqual(["a", "t"]);
   });
 });

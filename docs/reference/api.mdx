@@ -45,7 +45,7 @@ environment (`VIEWPORT_CONTEXT_SKILLS`, `_BUDGET`, `_COUNTER`, `_EXPOSE`), then 
 | `expose` | `auto` | `bound`, `deferred`, `allowed`; `auto` resolves per provider |
 | `instructions` | empty | Base instructions, first in the static tier |
 | `always`, `required` | `[]` | Skills loaded statically; skills never dropped |
-| `allow` | all | Skills the model may load |
+| `allow` | all | The grant: skills this session may load by any path (model, code, triggers, router, `always`, restored state), with everything they require. A session's or `configure`'s `allow` is intersected with the registry's: it narrows the grant, never widens it. An explicit `always` outside it is an options error (pass `always: []` to clear an inherited one) |
 | `catalog` / `catalog_limit` (`catalogLimit`) | `system` / 64 | Where the catalog lives (`system` or `tool`); when search mode starts |
 | `on_over_budget` (`onOverBudget`) | `evict` | `evict` (unload older model, router and trigger loads) or `reject` |
 | `router` | none | A router or `keyword` |

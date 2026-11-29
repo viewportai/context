@@ -331,12 +331,22 @@ export class Session {
 
   /**
    * Load a skill from code (`via: manual`) into the session tier of the system prompt. Synchronous and atomic.
-   * Throws `SkillNotFound` for unknown names (a code mistake); budget outcomes are returned as values.
+   * Throws `SkillNotFound` for unknown names (a code mistake); budget outcomes and a skill outside `allow`
+   * (`not_allowed`) are returned as values.
    *
-   *     session.load("refunds").status; // "loaded" | "already_loaded" | "over_budget"
+   *     session.load("refunds").status; // "loaded" | "already_loaded" | "over_budget" | "not_allowed"
    */
   load(name: string): LoadResult {
     if (!this.registry.has(name)) throw new SkillNotFound(name, didYouMean(name, this.registry.names));
+    // `allow` binds code too: a skill outside the grant (or needing one outside it) is refused like a model load.
+    const outside = this.#outsideGrant(name);
+    if (outside !== undefined) {
+      const message =
+        outside === name
+          ? `${name} cannot be loaded in this session.`
+          : `${name} requires ${outside}, which cannot be loaded in this session.`;
+      return this.#result(true, "manual", { status: "not_allowed", skill: name, message });
+    }
     return this.#load(name, "manual", "session", true);
   }
 
@@ -553,9 +563,11 @@ export class Session {
    * Whether a saved entry is consistent with how this session could have loaded it: model and router loads only of
    * skills the model may load (not `manual`, inside `allow`), trigger loads only of trigger skills. `requires`
    * entries are re-derived from their dependents, never taken on their own. `manual` (code) loads are the host's
-   * call, so state that a client can write must never reach `state=` unchecked (see the LangGraph adapter).
+   * call, so state that a client can write must never reach `state=` unchecked (see the LangGraph adapter). Every
+   * entry, `manual` included, must be inside `allow` with everything it requires.
    */
   #couldHaveLoaded(e: SessionStateEntry): boolean {
+    if (this.#outsideGrant(e.name) !== undefined) return false;
     switch (e.via) {
       case "model":
       case "router":
@@ -567,6 +579,13 @@ export class Session {
       default:
         return false;
     }
+  }
+
+  /** The first skill in `name`'s closure that is outside `allow` and not static, if any. */
+  #outsideGrant(name: string): string | undefined {
+    const allow = this.options.allow;
+    if (allow === undefined) return undefined;
+    return this.registry.closure(name).find((n) => !this.#plan.staticSet.has(n) && !allow.includes(n));
   }
 
   #entry(s: Skill, via: Via, tier: Placement, turn: number, hash = s.hash): Entry {
@@ -916,7 +935,7 @@ function recordedOnce(tool: Tool): Tool {
   return r;
 }
 
-/** A model may ask for a skill that is not manual and is inside `allow` when set. */
+/** A model may ask for a skill that is not manual and is inside `allow` when set (code loads check `allow` too). */
 function modelMayLoad(s: Skill, o: ResolvedOptions): boolean {
   return s.loading !== "manual" && (o.allow === undefined || o.allow.includes(s.name));
 }
@@ -929,8 +948,13 @@ function planFor(registry: SkillRegistry): Plan {
   const counter = o.counter;
   const count = (t: string) => counter.count(t);
 
-  // Static skills: `always` by priority desc then name, each preceded by its dependencies.
-  const always = [...o.always].sort((a, b) => registry.get(b).priority - registry.get(a).priority || (a < b ? -1 : 1));
+  // Static skills: `always` by priority desc then name, each preceded by its dependencies. `allow` is the grant:
+  // a skill marked `loading: always` loads only when it and everything it requires are inside it.
+  const granted = (n: string) => o.allow === undefined || o.allow.includes(n);
+  const marked = [...registry].filter((s) => s.loading === "always" && !o.always.includes(s.name)).map((s) => s.name);
+  const always = [...o.always, ...marked]
+    .filter((n) => registry.closure(n).every(granted))
+    .sort((a, b) => registry.get(b).priority - registry.get(a).priority || (a < b ? -1 : 1));
   const statics: Entry[] = [];
   const staticSet = new Set<string>();
   for (const name of always) {
@@ -992,7 +1016,9 @@ function planFor(registry: SkillRegistry): Plan {
     instructionsTokens: instructions ? count(instructions) : 0,
     staticSkillTokens: statics.reduce((s, e) => s + e.tokens, 0),
     bindable: [...registry.tools.keys()].filter((n) => registry.ownersOf(n).length > 0).sort(),
-    triggerSkills: [...registry].filter((s) => s.loading === "trigger"),
+    triggerSkills: [...registry].filter(
+      (s) => s.loading === "trigger" && registry.closure(s.name).every((n) => staticSet.has(n) || granted(n)),
+    ),
     toolTokens: (name) =>
       builtinByName.has(name) ? (builtinTokens.get(name) as number) : registry.toolTokens(name, counter),
   };

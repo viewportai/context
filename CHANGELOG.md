@@ -10,6 +10,10 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
 
 ### Added
 
+- A session's `allow` list is a grant on every load path: model, code (`session.load` returns `not_allowed`),
+  triggers, the router, `loading: always`, `requires` chains and restored state. A session's or `configure`'s `allow`
+  narrows the registry's grant (intersection), never widens it.
+
 - Skills as Agent Skills folders (`SKILL.md`), with Viewport fields (`tools`, `requires`, `loading`, `triggers`,
   `priority`, `budget`) in the frontmatter or an `agents/viewport.yaml` sidecar. Strict validation that reports every
   problem with file and line; a lenient mode for third-party folders.

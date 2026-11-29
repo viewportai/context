@@ -139,8 +139,8 @@ def test_configure_keeps_skills_and_changes_defaults() -> None:
     assert small.options.budget is not None
     assert small.options.budget.input_tokens == 4000
     assert small.options.expose == "deferred"
-    assert "voice" in small.options.always
-    assert "docs" in small.options.always
+    assert small.options.always == ("docs",)
+    assert {"voice", "docs"} <= set(small.session().loaded_names)
     assert r.options.expose == "auto"
     assert small.get("docs") is r.get("docs")
     with pytest.raises(SpecError):
