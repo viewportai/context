@@ -1,5 +1,7 @@
-// Multi-tenant memory (Harrison CR-CTX-1): N tenant registries over 3 versions of one skill pack, in one process.
-// Run: node --expose-gc --experimental-strip-types bench/tenants.ts [tenants=50000]
+// Multi-tenant memory: N tenant registries over 3 versions of one skill pack, in one process.
+// Run: node --expose-gc --experimental-strip-types bench/tenants.ts [tenants=50000] [--update]
+// Writes to bench/out/ (untracked); --update (`make bench-update`) refreshes the committed bench/TENANTS.md and
+// bench/results/.
 //
 // Three pack versions are the 36 corpus skills with version-specific instructions. Each tenant gets one pack version,
 // one tenant-specific skill and tool on top (`extend`), and its own allow list (`configure` on the extended
@@ -12,7 +14,10 @@ import { loadSkills, type Session, SkillRegistry, type Tool } from "@viewportai/
 
 const here = dirname(fileURLToPath(import.meta.url));
 const corpus = join(here, "corpus");
-const N = Number(process.argv[2] ?? 50_000);
+const args = process.argv.slice(2);
+const update = args.includes("--update");
+const outDir = update ? here : join(here, "out");
+const N = Number(args.find((a) => !a.startsWith("--")) ?? 50_000);
 const gc = (globalThis as { gc?: () => void }).gc;
 if (!gc) throw new Error("run with node --expose-gc");
 
@@ -77,7 +82,9 @@ const elapsed = performance.now() - started;
 const after = heap();
 const perTenant = (after - before) / N;
 const result = {
-  date: new Date().toISOString().slice(0, 10),
+  date: [new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-"), // local YYYY-MM-DD
   tenants: N,
   pack_versions: 3,
   pack_skills: base.size,
@@ -89,10 +96,10 @@ const result = {
   node: process.version,
 };
 console.log(JSON.stringify(result, null, 2));
-mkdirSync(join(here, "results"), { recursive: true });
-writeFileSync(join(here, "results", `${result.date}-tenants.json`), `${JSON.stringify(result, null, 2)}\n`);
+mkdirSync(join(outDir, "results"), { recursive: true });
+writeFileSync(join(outDir, "results", `${result.date}-tenants.json`), `${JSON.stringify(result, null, 2)}\n`);
 writeFileSync(
-  join(here, "TENANTS.md"),
+  join(outDir, "TENANTS.md"),
   [
     "# Multi-tenant memory",
     "",

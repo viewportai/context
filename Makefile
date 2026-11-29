@@ -1,8 +1,8 @@
-# One task interface (FOUNDATIONS 10.2). `make check` runs everything in order.
+# One task interface. `make check` runs everything in order.
 PNPM := corepack pnpm
 UV := uv
 .PHONY: setup setup-ts setup-py fix lint lint-ts lint-py types types-ts types-py test test-ts test-py \
-        conformance build build-ts build-py examples docs bench perf perf-ts perf-py check
+        conformance build build-ts build-py examples docs bench bench-update perf perf-ts perf-py check
 
 setup: setup-ts setup-py
 setup-ts:
@@ -30,7 +30,7 @@ test: test-ts test-py
 test-ts:
 	cd ts && $(PNPM) exec vitest run --coverage --exclude test/perf.test.ts
 test-py:
-	cd python && $(UV) run pytest
+	cd python && $(UV) run pytest --cov --cov-report=term-missing:skip-covered
 
 # Timing targets (DESIGN 10: 1,000 skills load in under 500 ms, prompt() under 1 ms p50), run alone so nothing else
 # competes for the CPU. They print the measured times and warn on a miss; on a quiet machine,
@@ -57,8 +57,12 @@ examples:
 docs:
 	node scripts/check-docs.mjs
 
+# `bench` writes to bench/out/ (untracked); `bench-update` refreshes the committed reports in bench/.
 bench:
 	node --experimental-strip-types --disable-warning=ExperimentalWarning bench/run.ts
 	node --expose-gc --experimental-strip-types --disable-warning=ExperimentalWarning bench/tenants.ts 50000
+bench-update:
+	node --experimental-strip-types --disable-warning=ExperimentalWarning bench/run.ts --update
+	node --expose-gc --experimental-strip-types --disable-warning=ExperimentalWarning bench/tenants.ts 50000 --update
 
 check: lint types test conformance build examples docs

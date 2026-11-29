@@ -1,4 +1,4 @@
-"""Test helpers for Viewport Context. Public API: documented, typed and semver-covered (FOUNDATIONS 9).
+"""Test helpers for Viewport Context. Public API: documented, typed and semver-covered.
 
 ::
 

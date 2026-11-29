@@ -1,4 +1,6 @@
-// Viewport Context benchmark, offline arm (DESIGN.md section 12). Run: `make bench-ts` (after `make build`).
+// Viewport Context benchmark, offline arm (DESIGN.md section 12). Run: `make bench` (after `make build`), which writes
+// to bench/out/ (untracked). `make bench-update` passes --update to refresh the committed bench/RESULTS.md and
+// bench/results/.
 //
 // For each of the 50 corpus tasks we replay its ground-truth trajectory (load each skill, make each tool call,
 // answer) through the real engine and measure the input tokens Context is responsible for on every model call:
@@ -25,7 +27,11 @@ import { loadYaml } from "@viewportai/core/yaml";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const corpus = join(here, "corpus");
-const date = new Date().toISOString().slice(0, 10);
+const now = new Date();
+const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const update = process.argv.includes("--update");
+const outDir = update ? here : join(here, "out");
+const outRel = update ? "bench" : "bench/out";
 
 interface Task {
   id: string;
@@ -34,10 +40,17 @@ interface Task {
   tool_calls: string[];
 }
 
+/** Which MCP server (corpus file) each tool came from, for the run without one server. */
+const serverOf = new Map<string, string>();
 const tools: Tool[] = readdirSync(join(corpus, "tools"))
   .filter((f) => f.endsWith(".json"))
   .sort()
-  .flatMap((f) => JSON.parse(readFileSync(join(corpus, "tools", f), "utf8")).tools)
+  .flatMap((f) =>
+    (JSON.parse(readFileSync(join(corpus, "tools", f), "utf8")).tools as Array<{ corpus_name: string }>).map((t) => {
+      serverOf.set(t.corpus_name, f.replace(/\.json$/, ""));
+      return t;
+    }),
+  )
   .map((t: { corpus_name: string; description?: string; inputSchema: Record<string, unknown> }) => ({
     name: t.corpus_name,
     description: t.description ?? "",
@@ -60,22 +73,26 @@ interface TaskResult {
   invalidations: Record<Arm, number>;
 }
 
-async function measure(counter: TokenCounter, size?: number) {
+async function measure(counter: TokenCounter, size?: number, without?: string) {
   const all = await loadSkills(join(corpus, "skills"), { tools, counter, instructions, unbound: "ambient" });
   // A catalog of the first `size` skills by name, with only the tools those skills bind (so all-upfront is fair).
-  // Closed under `requires`, so a subset can be larger than `size`; the curve reports the real count.
-  const names = [
-    ...new Set(all.names.slice(0, size ?? all.names.length).flatMap((n) => [...all.closure(n), n])),
-  ].sort();
+  // Closed under `requires`, so a subset can be larger than `size`; the curve reports the real count. `without`
+  // drops every skill that binds a tool of that server, and every skill that requires one of those.
+  const dropped = new Set(
+    all.names.filter((n) => without !== undefined && all.get(n).tools.some((t) => serverOf.get(t) === without)),
+  );
+  const names = [...new Set(all.names.slice(0, size ?? all.names.length).flatMap((n) => [...all.closure(n), n]))]
+    .filter((n) => !all.closure(n).some((d) => dropped.has(d)))
+    .sort();
+  const subset = size !== undefined || without !== undefined;
   const bound = new Set(names.flatMap((n) => all.get(n).tools));
-  const scoped = size === undefined ? tools : tools.filter((t) => bound.has(t.name));
-  const base =
-    size === undefined
-      ? all
-      : new SkillRegistry(
-          names.map((n) => all.get(n)),
-          { tools: scoped, counter, instructions, unbound: "ambient" },
-        );
+  const scoped = subset ? tools.filter((t) => bound.has(t.name)) : tools;
+  const base = !subset
+    ? all
+    : new SkillRegistry(
+        names.map((n) => all.get(n)),
+        { tools: scoped, counter, instructions, unbound: "ambient" },
+      );
   const inScope = tasks.filter((t) => t.skills.every((s) => names.includes(s)));
   const allSchemas = scoped.reduce((n, t) => n + countTool(counter, t), 0);
   const upfront =
@@ -167,6 +184,8 @@ function summarize(tasks: TaskResult[]) {
 
 const out: Record<string, unknown> = {};
 const lines: string[] = [];
+/** Median `bound` reduction per counter, full corpus and without Notion, for the summary at the top. */
+const headline: Record<string, { full: number; noNotion: number }> = {};
 for (const [name, counter] of [
   ["estimate", counters.estimate()],
   ["tiktoken:o200k_base", await counters.tiktoken("o200k_base")],
@@ -183,10 +202,22 @@ for (const [name, counter] of [
     });
   }
   const summary = summarize(full.tasks);
+  // The Notion server is about half of all schema tokens (its schemas repeat a large $defs block per tool), so show
+  // the same measurement without it.
+  const noNotion = await measure(counter, undefined, "notion");
+  const noNotionSummary = summarize(noNotion.tasks);
+  headline[name] = {
+    full: summary.bound.reduction_vs_upfront.median,
+    noNotion: noNotionSummary.bound.reduction_vs_upfront.median,
+  };
   out[name] = {
     corpus: { skills: full.skills, tools: full.tools, tasks: full.tasks.length },
     summary,
     curve,
+    without_notion: {
+      corpus: { skills: noNotion.skills, tools: noNotion.tools, tasks: noNotion.tasks.length },
+      summary: noNotionSummary,
+    },
     tasks: full.tasks,
   };
   lines.push(
@@ -212,17 +243,43 @@ for (const [name, counter] of [
   );
   lines.push("| Skills | Tasks | Reduction |", "|---|---|---|");
   for (const c of curve) lines.push(`| ${c.skills} | ${c.tasks} | ${c.reduction_bound_median}x |`);
+  lines.push(
+    "",
+    `Without the Notion server (${noNotion.skills} skills, ${noNotion.tools} tools, ${noNotion.tasks.length} tasks; every skill that binds a`,
+    "Notion tool, and every task that needs one, left out):",
+    "",
+    "| Arm | Context tokens per task (median / p90) | Reduction vs all-upfront (median / p90) |",
+    "|---|---|---|",
+  );
+  for (const arm of ARMS) {
+    const s = noNotionSummary[arm] as ReturnType<typeof summarize>[Arm];
+    lines.push(
+      `| ${arm} | ${s.tokens_per_task.median.toLocaleString("en-US")} / ${s.tokens_per_task.p90.toLocaleString("en-US")} | ${s.reduction_vs_upfront.median}x / ${s.reduction_vs_upfront.p90}x |`,
+    );
+  }
   lines.push("");
 }
 
-mkdirSync(join(here, "results"), { recursive: true });
-writeFileSync(join(here, "results", `${date}-offline.json`), `${JSON.stringify({ date, ...out }, null, 2)}\n`);
+const est = headline.estimate as { full: number; noNotion: number };
+const o200k = headline["tiktoken:o200k_base"] as { full: number; noNotion: number };
+mkdirSync(join(outDir, "results"), { recursive: true });
+writeFileSync(join(outDir, "results", `${date}-offline.json`), `${JSON.stringify({ date, ...out }, null, 2)}\n`);
 writeFileSync(
-  join(here, "RESULTS.md"),
+  join(outDir, "RESULTS.md"),
   [
     "# Benchmark results (offline arm)",
     "",
-    `Generated by \`bench/run.ts\` on ${date}. Do not edit. Raw data: \`bench/results/${date}-offline.json\`.`,
+    `Generated by \`bench/run.ts\` on ${date}. Do not edit. Raw data: \`${outRel}/results/${date}-offline.json\`.`,
+    "",
+    `Summary: on this corpus, \`bound\` (each skill's tools bound only when it loads) needs ${o200k.full}x fewer Context`,
+    `tokens per task than \`all-upfront\` at the median, counted with the o200k tokenizer (${est.full}x with the built-in`,
+    `estimator; ${o200k.noNotion}x without the Notion server). This is an offline token count over scripted ground-truth`,
+    "trajectories: no model was called, and it is neither a bill nor a quality result. The baseline, `all-upfront`, puts",
+    "every tool schema and every skill's instructions in the system prompt on every model call, as a host with no",
+    "progressive disclosure does. Comparable approaches are not measured here: Anthropic's tool search tool with",
+    "`defer_loading` also keeps tool definitions out of context until they are needed, so it targets the same schema",
+    "tokens without skills, and Anthropic Agent Skills load skill instructions on demand; neither is measured here.",
+    "Context's own `deferred` exposure uses `defer_loading`.",
     "",
     "What is measured: the input tokens Context is responsible for (system prompt, tool schemas, skill instructions",
     "returned by load_skill), summed over every model call of each task's ground-truth trajectory. Tool results and",
@@ -234,7 +291,8 @@ writeFileSync(
     "",
     "Corpus caveat: the Notion server is about half of all tool-schema tokens (21.5k of 44.3k o200k tokens) because",
     "its schemas repeat a large `$defs` block per tool. That is the server's real shape, and it raises the",
-    "all-upfront baseline; the catalog-size curve below shows how the ratio depends on which tools are in scope.",
+    "all-upfront baseline. Each counter section ends with the same measurement without the Notion server, and the",
+    "catalog-size curve shows how the ratio depends on which tools are in scope.",
     "",
     ...lines,
   ].join("\n"),

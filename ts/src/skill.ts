@@ -10,7 +10,7 @@ export type Trigger = { readonly input: unknown } | { readonly tool_called: stri
 
 /**
  * One unit of capability. An immutable value; `hash` pins its content.
- * Wire keys are snake_case (FOUNDATIONS 4), so `allowed_tools` here is `allowed-tools` in SKILL.md.
+ * Wire keys are snake_case, so `allowed_tools` here is `allowed-tools` in SKILL.md.
  */
 export interface Skill {
   readonly name: string;

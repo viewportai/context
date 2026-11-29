@@ -206,7 +206,7 @@ export function validateConfig(value: unknown, file: string): ContextConfig {
   return c as ContextConfig;
 }
 
-/** Environment variables (FOUNDATIONS 7): `VIEWPORT_CONTEXT_{SKILLS,BUDGET,COUNTER,EXPOSE}`. */
+/** Environment variables: `VIEWPORT_CONTEXT_{SKILLS,BUDGET,COUNTER,EXPOSE}`. */
 export function envConfig(env: Readonly<Record<string, string | undefined>> = processEnv()): ContextConfig {
   const out: ContextConfig = {};
   const budget = env.VIEWPORT_CONTEXT_BUDGET;

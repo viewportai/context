@@ -79,8 +79,8 @@ def skill_unload_event(skill: str, reason: Literal["evicted", "manual", "depende
 
 
 def publish(target: EventTarget, event: ContextEvent) -> None:
-    """Emit to the explicit sink (or every ambient sink in scope), then to the listener. Errors are not swallowed
-    (FOUNDATIONS 6): every receiver gets the event, then the first failure is re-raised, as core does."""
+    """Emit to the explicit sink (or every ambient sink in scope), then to the listener. Errors are not swallowed:
+    every receiver gets the event, then the first failure is re-raised, as core does."""
     failure: Exception | None = None
     try:
         emit(event, sink=target.sink)

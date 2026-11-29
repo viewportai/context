@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// make docs: keep README.md and docs/ honest (FOUNDATIONS 11).
+// make docs: keep README.md and docs/ honest.
 //
 // 1. Every TypeScript and Python snippet is real.
 //    - docs/*.mdx carry no copied code: TS and Python come only from `<include lang="ts">../../examples/...#region
@@ -8,13 +8,14 @@
 //    - README.md cannot include files on GitHub, so each non-blank line of its ```ts / ```python blocks must appear,
 //      whitespace-collapsed and trailing comments included, in an example of that language.
 //    Opt a README block out with `<!-- docs-check: skip -->` on the line before it; keep that rare.
-// 5. Every example exists in both languages, except the pairs listed in COUNTERPARTS (a framework that exists in
-//    one language only, paired with its closest native counterpart in the other).
 // 2. Relative links resolve to files in the repo.
 // 3. Every MDX page's frontmatter parses with core's strict YAML loader (the docs site reads it too) and has a string
-//    `title` and `description`; every page is listed in its folder's meta.json and every listed page exists;
-//    docs/index.mdx carries a status label. Needs core's TS build (`make build` or the CI core step).
+//    `title` and `description`; every page (and every subfolder with a meta.json) is listed in its folder's meta.json
+//    and every listed page exists; docs/index.mdx carries a status label. Needs core's TS build (`make build` or the
+//    CI core step).
 // 4. No em dashes anywhere in README, docs or examples.
+// 5. Every example exists in both languages, except the pairs listed in COUNTERPARTS (a framework that exists in
+//    one language only, paired with its closest native counterpart in the other).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fail, log, repoRoot } from "./lib/proc.mjs";
@@ -154,7 +155,9 @@ for (const meta of walk(join(repoRoot, "docs"), (p) => p.endsWith("meta.json")))
     }
   }
   for (const name of readdirSync(dir)) {
-    const page = name.endsWith(".mdx") ? name.slice(0, -4) : statSync(join(dir, name)).isDirectory() ? name : null;
+    // A subfolder is a page group only when it has its own meta.json (docs/assets/ holds images, not pages).
+    const group = statSync(join(dir, name)).isDirectory() && existsSync(join(dir, name, "meta.json"));
+    const page = name.endsWith(".mdx") ? name.slice(0, -4) : group ? name : null;
     if (page && !listed.includes(page)) problems.push(`${rel(meta)}: does not list ${page}`);
   }
 }

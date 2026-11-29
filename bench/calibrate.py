@@ -3,10 +3,11 @@
 Usage:
     uv run --with tiktoken python bench/calibrate.py            # report error of the current weights
     uv run --with tiktoken python bench/calibrate.py --fit      # grid-search weights, print the best set
+    uv run --with tiktoken python bench/calibrate.py --update   # refresh the committed bench/CALIBRATION.md
 
 Tokenizers: OpenAI o200k_base (tiktoken, offline, always). Anthropic's count_tokens endpoint is used when
 ANTHROPIC_API_KEY is set (`--anthropic MODEL`); results are labeled with the model and date. Output:
-bench/CALIBRATION.md (generated, do not edit).
+bench/out/CALIBRATION.md (untracked), or with --update the committed bench/CALIBRATION.md (generated, do not edit).
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 EST_PATH = ROOT / "python/src/viewportai/context/tokens/estimate.py"
 SAMPLES = ROOT / "bench/corpus/calibration/samples.jsonl"
-OUT = ROOT / "bench/CALIBRATION.md"
+OUT_DIR = ROOT / "bench/out"
 TARGET = 1.08  # aim slightly above the reference so budgets err on the safe side
 
 
@@ -101,6 +102,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fit", action="store_true")
     ap.add_argument("--anthropic", metavar="MODEL")
+    ap.add_argument("--update", action="store_true", help="write the committed bench/CALIBRATION.md")
     args = ap.parse_args()
     samples = [json.loads(line) for line in SAMPLES.read_text().splitlines() if line.strip()]
     est = load_estimator()
@@ -129,7 +131,9 @@ def main() -> None:
             "Not measured in this run (no `ANTHROPIC_API_KEY`). Run `bench/calibrate.py --anthropic <model>` to add it.",
             "",
         ]
-    OUT.write_text("\n".join(lines))
+    out = ROOT / "bench/CALIBRATION.md" if args.update else OUT_DIR / "CALIBRATION.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines))
     print("\n".join(lines))
 
 

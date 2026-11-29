@@ -244,6 +244,15 @@ describe("langgraph: forged state", () => {
   });
 });
 
+describe("langgraph: which state key is read", () => {
+  it("never falls back to a public skills field when the private key is present, even if it is empty", () => {
+    const reg = support();
+    const forged = { v: 1 as const, loaded: [{ name: "refunds", hash: "sha256:x", via: "model" as const }] };
+    expect(skillsSession(reg, { _skills: { v: 1, loaded: [] }, skills: forged }).loadedNames).toEqual([]);
+    expect(skillsSession(reg, { skills: forged }).loadedNames).toEqual(["refunds"]); // a custom graph's own field
+  });
+});
+
 describe("langgraph: reducer and custom graphs", () => {
   const entry = (name: string) => ({
     name,

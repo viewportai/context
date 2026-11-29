@@ -905,7 +905,7 @@ const RECORDED = new WeakMap<Tool, Tool>();
  * A tool recorded by core once per tool object, so its argument parser (core compiles the JSON Schema) is built once
  * per process, not once per session. Adapters rebuild a session on every step, and every tenant registry built with
  * `extend` shares the pack's tool objects, so this is the hot path. Keyed by the immutable tool object: nothing
- * per-session or per-tenant is cached (FOUNDATIONS 12.2).
+ * per-session or per-tenant is cached.
  */
 function recordedOnce(tool: Tool): Tool {
   let r = RECORDED.get(tool);

@@ -4,8 +4,9 @@
  *     import { withSkills } from "@viewportai/context/langgraph";
  *     const agent = createAgent({ model, tools: [], middleware: [withSkills(skills)] });
  *
- * Loaded skills live in the graph state key `skills` (a `SessionState`), so they survive checkpoints per
- * `thread_id`. The per-conversation `Session` is rebuilt from that key and the messages on every model and tool call.
+ * Loaded skills live in the private graph state key `_skills` (a `SessionState`), kept out of the agent's input and
+ * output, so they survive checkpoints per `thread_id` and no client can write them. The per-conversation `Session` is
+ * rebuilt from that key and the messages on every model and tool call.
  *
  * @module
  */
@@ -33,7 +34,7 @@ import {
 export const SKILLS_KEY = "_skills";
 
 /**
- * What a node writes to the `skills` key: a whole `SessionState` (replaces the value; use it to seed a thread), or a
+ * What a node writes to the skills state (the middleware's `_skills` key, or a custom graph's `skills` field): a whole `SessionState` (replaces the value; use it to seed a thread), or a
  * change relative to what the node read (merged, so parallel tool calls in one step compose).
  */
 export type SkillsUpdate =
@@ -46,7 +47,7 @@ export type SkillsUpdate =
     };
 
 /**
- * The reducer for the `skills` key. A `SessionState` replaces the value; a change (`added`, `removed`, `called`)
+ * The reducer for the skills state (the middleware's `_skills` key, or a custom graph's `skills` field). A `SessionState` replaces the value; a change (`added`, `removed`, `called`)
  * applies to the current value, so two load_skill calls in one step both land, and an eviction removes exactly what
  * it evicted.
  *
@@ -105,8 +106,10 @@ export function skillsDelta(before: SessionState, session: Session): SkillsUpdat
 }
 
 /**
- * The conversation's session, from graph state: the persisted `skills` key, then the messages replayed on top
- * (model loads are in the transcript). Use it in custom graph nodes.
+ * The conversation's session, from graph state: the persisted skills state, then the messages replayed on top (model
+ * loads are in the transcript). Use it in custom graph nodes. It reads the middleware's private `_skills` key when the
+ * state has one, and otherwise a custom graph's own `skills` field. Keep that field out of your graph's input schema:
+ * whatever can write it decides which skills are loaded.
  *
  *     const session = skillsSession(skills, state);
  *     const tools = session.prompt().toolNames;
@@ -119,9 +122,12 @@ export function skillsSession(
     readonly messages?: readonly unknown[];
   },
 ): Session {
-  // The middleware's private key, or a custom graph's own `skills` field. Keep that field out of your graph's input
-  // schema: whatever can write it decides which skills are loaded.
-  const saved = state._skills ?? state.skills;
+  return sessionFrom(registry, state, SKILLS_KEY in state ? SKILLS_KEY : "skills");
+}
+
+/** The middleware's own path: only the private key, never a public field a client might be able to write. */
+function sessionFrom(registry: SkillRegistry, state: { readonly messages?: readonly unknown[] }, key: string): Session {
+  const saved = (state as Record<string, unknown>)[key] as SessionState | undefined;
   return registry.session({
     ...(saved?.v === 1 && { state: saved }),
     ...(state.messages && { messages: state.messages }),
@@ -139,7 +145,7 @@ function callSession(registry: SkillRegistry, runtime: Runtime): Session {
   const at = messages.findLastIndex((m) =>
     ((m as { tool_calls?: Array<{ id?: string }> }).tool_calls ?? []).some((c) => c.id === id),
   );
-  return skillsSession(registry, { ...state, messages: at >= 0 ? messages.slice(0, at) : messages });
+  return sessionFrom(registry, { ...state, messages: at >= 0 ? messages.slice(0, at) : messages }, SKILLS_KEY);
 }
 
 const NATIVE = Symbol.for("viewportai.context.langgraph.runtime");
@@ -194,14 +200,14 @@ export function withSkills(registry: SkillRegistry, options: LangGraphSkillsOpti
       const s = state as GraphState;
       const input = lastHumanText(s.messages ?? []);
       if (input === undefined) return undefined;
-      const session = skillsSession(registry, s);
+      const session = sessionFrom(registry, s, SKILLS_KEY);
       const before = session.state;
       await session.prepare(input);
       const delta = skillsDelta(before, session);
       return delta ? ({ [SKILLS_KEY]: delta } as never) : undefined;
     },
     wrapModelCall: async (request, handler) => {
-      const session = skillsSession(registry, request.state as GraphState);
+      const session = sessionFrom(registry, request.state as GraphState, SKILLS_KEY);
       const prompt = session.prompt(undefined, { messages: request.messages });
       const order = new Map(prompt.toolNames.map((n, i) => [n, i]));
       const byName = (t: unknown) => (t as { name?: string }).name ?? "";

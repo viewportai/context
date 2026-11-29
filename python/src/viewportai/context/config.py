@@ -1,4 +1,4 @@
-"""Configuration (FOUNDATIONS 7): explicit arguments > environment > ``pyproject.toml`` > defaults.
+"""Configuration: explicit arguments > environment > ``pyproject.toml`` > defaults.
 
 ``[tool.viewport.context]`` in ``pyproject.toml`` and ``VIEWPORT_CONTEXT_{SKILLS,BUDGET,COUNTER,EXPOSE}`` configure
 ``load_skills()``. Paths in the file resolve relative to it.
@@ -240,7 +240,7 @@ def validate_config(value: object, file: str) -> dict[str, Any]:
 
 
 def env_config(env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Environment variables (FOUNDATIONS 7): ``VIEWPORT_CONTEXT_{SKILLS,BUDGET,COUNTER,EXPOSE}``. ``SKILLS`` is
+    """Environment variables: ``VIEWPORT_CONTEXT_{SKILLS,BUDGET,COUNTER,EXPOSE}``. ``SKILLS`` is
     comma separated (colons appear in Windows paths)."""
     e = os.environ if env is None else env
     out: dict[str, Any] = {}

@@ -374,7 +374,7 @@ class SkillRegistry:
     def tool_tokens(self, name: str, counter: TokenCounter | None = None) -> int:
         """Tokens of one tool definition with the given counter. Memoized per (counter, tool object), process-wide:
         every registry sharing a tool object (the tenants of one pack) shares the counts. Keyed on immutable objects,
-        never on per-tenant state (FOUNDATIONS 12.2); a counter that cannot be weakly referenced is not memoized."""
+        never on per-tenant state; a counter that cannot be weakly referenced is not memoized."""
         c = counter or self.options.counter
         t = self._internals.tools.get(name)
         if t is None:

@@ -8,7 +8,7 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-# Core is not published yet: check it out next to this repo inside the workspace (leads-brief "CI layout"), so
+# Core is not published yet: check it out next to this repo inside the workspace, so
 # `link:../core/ts` (pnpm) and `../../core/python` (uv) resolve. Every run step works inside context/.
 jobs:
   ts:

@@ -29,6 +29,11 @@
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
   "bin": {
     "viewport-context": "./dist/cli.js"
   },

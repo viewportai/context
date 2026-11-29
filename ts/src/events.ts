@@ -68,7 +68,7 @@ export interface EventTarget {
 
 /**
  * @internal Emit to the explicit sink (or every ambient sink in scope), then to the listener. Errors are not
- * swallowed (FOUNDATIONS 6): every receiver gets the event, then the first failure is rethrown, as core does.
+ * swallowed: every receiver gets the event, then the first failure is rethrown, as core does.
  */
 export function publish(target: EventTarget, event: ContextEvent, detail: EventDetail = {}): void {
   let failure: unknown;

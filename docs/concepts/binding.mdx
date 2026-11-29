@@ -27,7 +27,9 @@ A skill's tools become callable on the model's next step, after it has read the 
 refused: "issue_refund is not available yet: the refunds skill was loaded in this same step. Read its instructions,
 then call issue_refund in your next step." Every adapter judges each call against the state the model saw when it
 wrote the call. A step starts when the next prompt is built; `session.next_step()` (`nextStep()`) does it by hand for
-hosts that dispatch several steps without building a prompt. Loads from code (`session.load`) apply at once.
+hosts that dispatch several steps without building a prompt. Because building a prompt starts a step, call `prompt()`
+only when the model is about to see it; to look at state mid-step, use `session.loaded` or `session.state`. Loads from
+code (`session.load`) apply at once.
 
 ## Exposure modes and the cache
 

@@ -260,7 +260,7 @@ _RECORDED: WeakKeyDictionary[Tool[Any], Tool[Any]] = WeakKeyDictionary()
 def _recorded_once(tool: Tool[Any]) -> Tool[Any]:
     """A tool recorded by core once per tool object, so a session rebuild (adapters rebuild one on every step) never
     repeats per-tool setup, and every tenant registry built with ``extend`` shares the pack's recorded tools. Keyed by
-    the immutable tool object: nothing per-session or per-tenant is cached (FOUNDATIONS 12.2)."""
+    the immutable tool object: nothing per-session or per-tenant is cached."""
     r = _RECORDED.get(tool)
     if r is None:
         r = wrap_tool(tool)

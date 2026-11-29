@@ -1,6 +1,6 @@
 """The pytest plugin (``pytest11`` entry point ``viewport_context``).
 
-Fixtures are named for what they give, never ``context`` (FOUNDATIONS 9):
+Fixtures are named for what they give, never ``context``:
 
 - ``tmp_skills``: a factory that writes real SKILL.md files to a temp dir and returns the loaded registry.
 - ``skills``: the project's ``skills/`` loaded with its config (``[tool.viewport.context]``).

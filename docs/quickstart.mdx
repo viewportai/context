@@ -3,12 +3,20 @@ title: Quickstart
 description: Load a folder of skills, build a session, and watch tools appear as the agent loads skills.
 ---
 
-Install (once published):
+Packages are not on npm/PyPI yet; install from source:
 
 ```sh
-pip install viewport-context      # Python 3.11+
-npm install @viewportai/context   # Node 22+
+git clone https://github.com/viewportai/core.git
+git clone https://github.com/viewportai/context.git
+cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
+cd context && make setup && make build
 ```
+
+Context builds against a checkout of core next to it (Node 22.6+ with corepack, Python 3.11+,
+[uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this needs access to `viewportai/core` and
+`viewportai/context`.
+
+Once published, the packages are `viewport-context` on PyPI and `@viewportai/context` on npm.
 
 ## 1. Write skills
 
@@ -29,18 +37,62 @@ requires: [support-voice]
 3. Refunds over $100 need a human: say so and stop.
 ```
 
-The example folder has nine skills: one `always` skill (`support-voice`) and eight the model can load.
+The example folder, `examples/<language>/quickstart/skills/`, has nine skills: one `always` skill (`support-voice`) and
+eight the model can load.
 
-## 2. Build a session and drive it
+## 2. Define the tools
 
-<include lang="python" meta='tab="Python" tab-group="lang"'>../examples/python/quickstart/main.py#quickstart</include>
-<include lang="ts" meta='tab="TypeScript"'>../examples/ts/quickstart/main.ts#quickstart</include>
+Skills bind tools by name. The quickstart's three tools are core tools in a file next to the program:
+
+<include lang="python" meta='tab="Python" tab-group="lang" title="examples/python/quickstart/tools.py"'>../examples/python/quickstart/tools.py</include>
+<include lang="ts" meta='tab="TypeScript" title="examples/ts/quickstart/tools.ts"'>../examples/ts/quickstart/tools.ts</include>
+
+## 3. Build a session and drive it
+
+The complete program, next to `tools` and `skills/`:
+
+<include lang="python" meta='tab="Python" tab-group="lang" title="examples/python/quickstart/main.py"'>../examples/python/quickstart/main.py#quickstart</include>
+<include lang="ts" meta='tab="TypeScript" title="examples/ts/quickstart/main.ts"'>../examples/ts/quickstart/main.ts#quickstart</include>
+
+Run it from the root of the `context` clone, no API key (each line works on its own):
+
+```sh
+(cd examples/python/quickstart && uv run --project ../../../python --all-extras python main.py)
+(cd examples/ts/quickstart && node --experimental-strip-types main.ts)   # Node prints an ExperimentalWarning; expected
+```
+
+To run the same files outside the clone, point them at your builds: in Python, `uv run --project <path to
+context>/python python main.py` (or `pip install -e <path to context>/python` into your environment); in TypeScript, a
+`package.json` with `"type": "module"` and `"dependencies": { "@viewportai/context": "file:<path to context>/ts",
+"@viewportai/core": "file:<path to core>/ts" }`, then `npm install` (core is a direct dependency because the tools
+file defines core tools).
+
+It prints (Python shows Python lists, otherwise the same bytes):
+
+```text
+[ 'load_skill' ]
+450 / 8,000 tokens (ok)
+lookup_order is not available yet: the refunds skill was loaded in this same step. Read its instructions, then call lookup_order in your next step.
+[ 'load_skill', 'lookup_order', 'issue_refund' ]
+{"order_id":"A-1001","status":"delivered","total":42.5}
+search_docs is not available. Load the docs skill first.
+prompt (estimate)
+  static     skill:support-voice                    35
+  static     catalog                               305
+  transcript skill:refunds                          75
+  request    tools                                 255
+  tools: load_skill, lookup_order, issue_refund  deferred: 1
+  budget: 670 / 8,000 tokens (ok)
+```
 
 `skills` is an immutable registry: build it once at startup and share it. `session` is one conversation. The model
-starts with one tool. After `load_skill`, the refunds skill's tools are bound; the docs skill's `search_docs` is
-not, so a call to it is refused without running.
+starts with one tool. After `load_skill`, the refunds skill's tools are bound from the next step on, so the model reads
+the skill's instructions before it uses them: `lookup_order` called in the same step as the load is refused, with a
+message telling the model to call it next step. A step starts each time a prompt is built, which an agent loop does
+before every model call; in a script, build the prompt (as above) or call `session.next_step()` (`nextStep()`). The
+docs skill's `search_docs` is not bound at all, so a call to it is refused without running.
 
-## 3. Put it in an agent loop
+## 4. Put it in an agent loop
 
 Every adapter does the same thing inside a framework. With the Vercel AI SDK it is one spread:
 

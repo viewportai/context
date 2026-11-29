@@ -80,7 +80,7 @@ class Skill:
 
         refunds = Skill(name="refunds", description="Refund orders.", tools=["issue_refund"])
 
-    Wire keys are snake_case (FOUNDATIONS 4), so ``allowed_tools`` here is ``allowed-tools`` in SKILL.md.
+    Wire keys are snake_case, so ``allowed_tools`` here is ``allowed-tools`` in SKILL.md.
     """
 
     __slots__ = (

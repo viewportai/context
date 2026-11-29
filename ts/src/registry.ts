@@ -240,7 +240,7 @@ export class SkillRegistry implements Iterable<Skill> {
     const tool = internalsOf(this).tools.get(name);
     if (!tool) throw new ContextError("context.tool_unknown", `Unknown tool "${name}".`);
     // Memoized per (counter, tool object), process-wide: every tenant registry sharing a pack's tools shares the
-    // counts. Keyed on immutable objects, never on per-tenant state (FOUNDATIONS 12.2).
+    // counts. Keyed on immutable objects, never on per-tenant state.
     let m = TOOL_TOKENS.get(counter);
     if (!m) {
       m = new WeakMap();

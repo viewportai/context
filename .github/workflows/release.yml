@@ -1,6 +1,5 @@
 name: release
-# Written and committed, never run without the owner's yes (FOUNDATIONS 10.6): manual trigger only, and the
-# workflow is disabled on GitHub until he enables it.
+# Releases run only by hand (workflow_dispatch); the workflow stays disabled on GitHub until the first release.
 on:
   workflow_dispatch:
 permissions:

@@ -172,3 +172,12 @@ async def test_custom_graphs_read_their_own_skills_field_as_a_fallback() -> None
     assert skills_session(reg, state).loaded_names == ["docs"]
     private = {**state, "_skills": {"v": 1, "loaded": [{"name": "refunds", "hash": "x", "via": "manual"}]}}
     assert skills_session(reg, private).loaded_names == ["refunds"]
+
+
+def test_skills_session_never_falls_back_to_a_public_field_when_the_private_key_is_present() -> None:
+    from viewportai.context.langgraph import skills_session
+
+    reg = support()
+    forged = {"v": 1, "loaded": [{"name": "refunds", "hash": "sha256:x", "via": "model"}]}
+    assert skills_session(reg, {"_skills": {"v": 1, "loaded": []}, "skills": forged}).loaded_names == []
+    assert skills_session(reg, {"skills": forged}).loaded_names == ["refunds"]  # a custom graph's own field

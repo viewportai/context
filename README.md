@@ -1,18 +1,14 @@
 # Viewport Context
 
-**Start small, load what the task needs.** Agents get worse and more expensive as you hand them more tools and
-instructions. Viewport Context lets an agent see a short catalog of skills and one tool, `load_skill`. When it loads
-a skill, that skill's instructions arrive and its tools become callable on the next step, and nothing else does.
-Every request is assembled inside a token budget, in an order that keeps the provider's prompt cache warm, and every
-load is an event you can test. Native in Python and TypeScript, for any agent stack. Viewport Context is part of
-[Viewport](https://getviewport.com), open-source building blocks for production agents.
+[![ci](https://github.com/viewportai/context/actions/workflows/ci.yml/badge.svg)](https://github.com/viewportai/context/actions/workflows/ci.yml)
 
-Status: **In development** (not published yet). Apache-2.0.
+Progressive skill loading and per-skill tool binding for agents, in Python and TypeScript: the model starts with a
+short catalog and one tool, and each skill's instructions and tools arrive only when it loads, inside a token budget.
 
-## Quickstart
+## What it does
 
-Skills are folders with a `SKILL.md` (the open [Agent Skills](https://agentskills.io/specification) format), plus a
-few optional fields such as the tools a skill binds:
+Skills are folders with a `SKILL.md` in the open [Agent Skills](https://agentskills.io/specification) format, plus a
+`tools` list naming the tools the skill binds:
 
 ```markdown
 ---
@@ -27,23 +23,40 @@ requires: [support-voice]
 ...
 ```
 
-No model and no API key needed to see it work. `session.call` is the single dispatch path every adapter uses, so
-calling `load_skill` from code is exactly what happens when the model calls it. `call` is async in both languages: run
-the Python lines inside an `async def` (or `python -m asyncio`), as the example file does.
+A session starts with only `load_skill`. Loading a skill binds its tools; calling a tool whose skill is not loaded is
+refused without running. A skill's tools become callable in the next step, so the model reads the instructions before
+it uses them: a tool called in the same step as its skill's load (parallel calls in one model message) is refused with
+a message telling the model to call it next step. A step starts each time a prompt is built, which an agent loop does
+before every model call; in a script, build the prompt or call `session.next_step()` (`nextStep()`). `session.call` is
+the dispatch path every adapter uses, so this is exactly what happens when the model calls `load_skill`. No model and
+no API key:
 
 ```python
+import asyncio
+
+from tools import issue_refund, lookup_order, search_docs  # core Tool values, in tools.py next to this file
 from viewportai import context
-from tools import issue_refund, lookup_order, search_docs  # core @tool functions
 
-skills = context.load_skills("skills", tools=[lookup_order, issue_refund, search_docs], budget=8_000)
-session = skills.session()
 
-session.prompt("My order A-1001 arrived damaged.").tool_names  # ['load_skill']   8 skills in the catalog
-session.prompt().budget  # 450 / 8,000 tokens (ok)
+async def main() -> None:
+    skills = context.load_skills("skills", tools=[lookup_order, issue_refund, search_docs], budget=8_000)
+    session = skills.session()
 
-await session.call("load_skill", name="refunds")  # exactly what the model does
-session.prompt().tool_names  # ['load_skill', 'lookup_order', 'issue_refund']
-await session.call("search_docs", query="damage")  # refused: "search_docs is not available. Load the docs skill first."
+    print(session.prompt("My order A-1001 arrived damaged.").tool_names)  # ['load_skill']   8 skills in the catalog
+    print(session.prompt().budget)  # 450 / 8,000 tokens (ok)
+
+    await session.call("load_skill", name="refunds")  # exactly what the model does
+    early = await session.call("lookup_order", order_id="A-1001")  # same step as the load
+    print(early.content)  # lookup_order is not available yet: the refunds skill was loaded in this same step. ...
+    print(session.prompt().tool_names)  # ['load_skill', 'lookup_order', 'issue_refund']   the next step starts here
+    order = await session.call("lookup_order", order_id="A-1001")
+    print(order.content)  # {"order_id":"A-1001","status":"delivered","total":42.5}
+    refused = await session.call("search_docs", query="damage")
+    print(refused.content)  # search_docs is not available. Load the docs skill first.
+    print(session.prompt().explain())
+
+
+asyncio.run(main())
 ```
 
 ```ts
@@ -53,63 +66,148 @@ import { issueRefund, lookupOrder, searchDocs } from "./tools.ts"; // defineTool
 const skills = await loadSkills("skills", { tools: [lookupOrder, issueRefund, searchDocs], budget: 8_000 });
 const session = skills.session();
 
-session.prompt("My order A-1001 arrived damaged.").toolNames; // ["load_skill"]   8 skills in the catalog
-session.prompt().budget; // 450 / 8,000 tokens (ok)
+console.log(session.prompt("My order A-1001 arrived damaged.").toolNames); // [ 'load_skill' ]   8 skills in the catalog
+console.log(String(session.prompt().budget)); // 450 / 8,000 tokens (ok)
 
 await session.call("load_skill", { name: "refunds" }); // exactly what the model does
-session.prompt().toolNames; // ["load_skill", "lookup_order", "issue_refund"]
-await session.call("search_docs", { query: "damage" }); // refused: "search_docs is not available. Load the docs skill first."
+const early = await session.call("lookup_order", { order_id: "A-1001" }); // same step as the load
+console.log(early.content); // lookup_order is not available yet: the refunds skill was loaded in this same step. ...
+console.log(session.prompt().toolNames); // [ 'load_skill', 'lookup_order', 'issue_refund' ]   the next step starts here
+const order = await session.call("lookup_order", { order_id: "A-1001" });
+console.log(order.content); // {"order_id":"A-1001","status":"delivered","total":42.5}
+const refused = await session.call("search_docs", { query: "damage" });
+console.log(refused.content); // search_docs is not available. Load the docs skill first.
+console.log(session.prompt().explain());
 ```
 
-Both are runnable files: [examples/python/quickstart](examples/python/quickstart) and
-[examples/ts/quickstart](examples/ts/quickstart). Every number in their comments is asserted when they run.
+Both are complete programs: [examples/python/quickstart](examples/python/quickstart) and
+[examples/ts/quickstart](examples/ts/quickstart), next to their `tools` file and `skills/` folder. The folder has nine
+skills; the catalog lists eight because `support-voice` is `loading: always`, so it sits in the system prompt instead.
+Run, they print (the Python version prints Python lists, otherwise the same bytes):
 
-## With your stack
-
-Each adapter takes the shared, immutable registry and returns the framework's own composition unit, composed with
-anything you already set. One registry serves every user; the per-conversation session lives where the framework
-keeps state (the transcript, graph state, the run context).
-
-```ts
-const result = await generateText({ model, prompt, stopWhen: isStepCount(10), ...withSkills(skills) });
+```text
+[ 'load_skill' ]
+450 / 8,000 tokens (ok)
+lookup_order is not available yet: the refunds skill was loaded in this same step. Read its instructions, then call lookup_order in your next step.
+[ 'load_skill', 'lookup_order', 'issue_refund' ]
+{"order_id":"A-1001","status":"delivered","total":42.5}
+search_docs is not available. Load the docs skill first.
+prompt (estimate)
+  static     skill:support-voice                    35
+  static     catalog                               305
+  transcript skill:refunds                          75
+  request    tools                                 255
+  tools: load_skill, lookup_order, issue_refund  deferred: 1
+  budget: 670 / 8,000 tokens (ok)
 ```
 
-| Stack | Python | TypeScript | Example |
-|---|---|---|---|
-| Vercel AI SDK 7 | | `@viewportai/context/ai-sdk` | [ts/ai-sdk](examples/ts/ai-sdk) |
-| LangChain v1 / LangGraph | `viewportai.context.langgraph` | `@viewportai/context/langgraph` | [python](examples/python/langgraph), [ts](examples/ts/langgraph) |
-| OpenAI Agents SDK | `viewportai.context.openai_agents` | `@viewportai/context/openai-agents` | [python](examples/python/openai-agents), [ts](examples/ts/openai-agents) |
-| Claude Agent SDK | `viewportai.context.claude_agent_sdk` | `@viewportai/context/claude-agent-sdk` | [python](examples/python/claude-agent-sdk), [ts](examples/ts/claude-agent-sdk) |
-| Pydantic AI | `viewportai.context.pydantic_ai` | | [python/pydantic-ai](examples/python/pydantic-ai) |
-| Your own loop on the Anthropic or OpenAI API | `viewportai.context.anthropic`, `.openai` | `@viewportai/context/anthropic`, `/openai` | [python](examples/python/anthropic-loop), [ts](examples/ts/anthropic-loop) |
+## Install
 
-## What it does that others do not
-
-- **Binding, not just disclosure.** A skill's tools are not in the model's tool list until the skill loads, and a
-  call to an unbound tool is refused with a message the model can act on, even when a framework registers every tool
-  up front.
-- **Cache-aware exposure.** On Anthropic, tools are declared with `defer_loading` and surfaced by `tool_reference`,
-  so loading a skill never changes the cached prefix. On OpenAI, `allowed_tools` does the same. Elsewhere tools are
-  appended in load order.
-- **Budgets as values.** Every prompt reports tokens per section against a budget. Over budget is a result with a
-  reason, not a surprise 400. Skills are never silently dropped.
-- **Prefix stability you can assert**, and scripted model fakes for every stack, so tests run with no key.
-
-## Benchmark
-
-`make bench` replays 50 tasks over 154 public MCP tool schemas and 36 skills through the engine, with no model.
-Results, method and caveats: [bench/RESULTS.md](bench/RESULTS.md). The numbers measure Context's share of the input
-tokens, not task quality; a live arm with a real model is planned before any headline number is published.
-
-## Docs and development
-
-Docs: [docs/](docs) (published at docs.getviewport.com/context). Design: [DESIGN.md](DESIGN.md).
+Packages are not on npm/PyPI yet; install from source:
 
 ```sh
-make setup   # pnpm (corepack) and uv
-make check   # lint, types, tests, conformance (both languages), build, examples, docs
-make perf    # timing targets (1,000 skills load in under 500 ms, prompt() under 1 ms p50): prints, warns on a miss
-VIEWPORT_PERF_ENFORCE=1 make perf   # on a quiet machine: a miss fails
+git clone https://github.com/viewportai/core.git
+git clone https://github.com/viewportai/context.git
+cd core && corepack pnpm install && corepack pnpm --dir ts run build && cd ..
+cd context && make setup && make build
 ```
 
-Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md).
+Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.6+ with
+corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this needs access
+to `viewportai/core` and `viewportai/context`.
+
+pnpm may print "Ignored build scripts: esbuild"; that is expected and needs no action.
+
+Once published, the packages are `@viewportai/context` on npm and `viewport-context` on PyPI.
+
+## Getting started in 5 minutes
+
+From `context/` (where the install block leaves you), with no API keys:
+
+```sh
+cd examples/ts/quickstart && node --experimental-strip-types main.ts && cd ../../..
+cd examples/python/quickstart && uv run --project ../../../python --all-extras python main.py && cd ../../..
+make examples   # all 20 examples, both languages
+```
+
+Node prints an `ExperimentalWarning` about type stripping; that is expected. To run any example linked below on its
+own, cd into its folder and run the TypeScript or Python quickstart command above.
+
+The TypeScript quickstart, run as is: `lookup_order` is refused in the step its skill loads, then runs in the next one.
+
+![A terminal runs the TypeScript quickstart. It prints the starting tool list with only load_skill and a 450 of 8,000 token budget, then the refusal of lookup_order called in the same step as the refunds load, then the next step's tools (load_skill, lookup_order, issue_refund), the order lookup result, the refusal of search_docs, and the prompt's token breakdown at 670 of 8,000 tokens.](docs/assets/context-quickstart.gif)
+
+The CLI shows the same thing for any skills folder: per-skill token costs, and what a request carries before and after
+a skill loads (estimated counts).
+
+![A terminal runs viewport-context inspect on the quickstart skills, printing each skill's catalog, instruction and tool token costs and the tools it binds. Then viewport-context prompt shows a first request with only load_skill at 460 tokens, and the same request after loading refunds with lookup_order and issue_refund bound and the refunds instructions added, at 591 tokens.](docs/assets/context-cli.gif)
+
+Then open `examples/ts/quickstart/skills/` and add a skill folder, or point `loadSkills` / `load_skills` at your own.
+
+## Use cases
+
+- **A support agent under a token budget.** Per-request extras give way by priority, and a skill load that does not
+  fit evicts an older one, or is refused with a message the model can act on.
+  [support-budget](examples/ts/support-budget) ([Python](examples/python/support-budget))
+- **The model loads skills inside a real agent loop.** One spread for the Vercel AI SDK, one middleware for LangChain
+  v1 / LangGraph, an agent clone for the OpenAI Agents SDK, in-process MCP servers for the Claude Agent SDK, a toolset
+  for Pydantic AI. [ai-sdk](examples/ts/ai-sdk), [langgraph](examples/ts/langgraph)
+  ([Python](examples/python/langgraph)), [openai-agents](examples/python/openai-agents),
+  [claude-agent-sdk](examples/python/claude-agent-sdk), [pydantic-ai](examples/python/pydantic-ai)
+- **Keeping the provider's prompt cache warm.** Tool names and order are stable, and Anthropic tools are declared with
+  `defer_loading`, so by construction a load never changes the request's tools array or cached system blocks; a test
+  counts prefix changes over a scripted run (offline, not against the live API).
+  [tool-stability](examples/ts/tool-stability) ([Python](examples/python/tool-stability))
+- **A durable runtime.** A hand-built LangGraph graph whose model call runs in a DBOS step; Context's own work is pure,
+  so a replay rebuilds the same state without calling the model again.
+  [langgraph-durable](examples/python/langgraph-durable) ([TypeScript](examples/ts/langgraph-durable))
+- **Testing context behavior like any other code.** A scripted model, fake skills and a word counter assert which
+  skills loaded, which calls were refused, and that every request fit. [testing](examples/ts/testing)
+  ([Python](examples/python/testing))
+
+## How it fits with Viewport
+
+Viewport is a set of small open-source packages for building agents that act. Context is built on core: its tools are
+core tools, its guard is a core tool middleware, and every load, unload and prompt assembly is a core trajectory event
+(`skill_load`, `skill_unload`, `context_assembly`) that lands in a `trace()` scope.
+
+| Package | What it is |
+|---|---|
+| [core](https://github.com/viewportai/core) | Shared runtime: schemas, the matcher engine, errors, tools and middleware, the event sink |
+| [evals](https://github.com/viewportai/evals) | Declarative evals for agent trajectories, with replay fixtures and CI gates |
+| [hitl](https://github.com/viewportai/hitl) | Human approval and policy gates before an agent's side effects |
+| **context** | This package: progressive skill loading, per-skill tool binding, token budgets |
+| [daemon](https://github.com/viewportai/daemon) | Run and supervise coding agents on your own machines |
+| [relay](https://github.com/viewportai/relay) | Connect daemons on many machines to one place over WebSockets |
+| [console](https://github.com/viewportai/console) | A local, self-hostable control plane for daemons, approvals and eval runs |
+
+The repositories are private for now.
+
+## Docs
+
+The Context docs (concepts, a guide per framework, the API reference) live in [docs/](docs) and will be published to
+[docs.getviewport.com](https://docs.getviewport.com). The design and its decisions are in
+[DESIGN.md](DESIGN.md), and the offline benchmark (a token count against an all-upfront baseline, no model
+called) and its caveats in [bench/RESULTS.md](bench/RESULTS.md).
+
+## Background
+
+I started Viewport in early 2026. These packages are the v0.1 rebuild: small, composable pieces for agents that act,
+shaped by what I learned leading an agent platform in production.
+
+## Status
+
+v0.1, unreleased.
+
+| Area | Status |
+|---|---|
+| Skill format, sessions, binding guard, budgets, prompt assembly (TypeScript and Python) | Built |
+| Cross-language conformance suite | Built |
+| Adapters: AI SDK, LangChain / LangGraph, OpenAI Agents, Claude Agent SDK, Pydantic AI, Anthropic and OpenAI loops | Built |
+| Per-tenant registries (`extend`), CLI, testing helpers, offline benchmark | Built |
+| Benchmark run with a live model (quality, not just tokens) | Planned |
+| Mastra adapter, Gemini adapter, refusal reasons, section provenance in events | Planned |
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

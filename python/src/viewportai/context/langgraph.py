@@ -7,9 +7,10 @@
     agent = create_agent(model, tools=[], middleware=[with_skills(skills)], checkpointer=checkpointer)
     await agent.ainvoke({"messages": [{"role": "user", "content": "Refund A-1001"}]}, config)
 
-Loaded skills live in the graph state key ``skills`` (a ``SessionState``), so they survive checkpoints per
-``thread_id``. The per-conversation ``Session`` is rebuilt from that key and the messages on every model and tool
-call. Needs ``pip install viewport-context[langgraph]``.
+Loaded skills live in the private graph state key ``_skills`` (a ``SessionState``), kept out of the agent's input and
+output, so they survive checkpoints per ``thread_id`` and no client can write them. The per-conversation ``Session``
+is rebuilt from that key and the messages on every model and tool call. Needs
+``pip install viewport-context[langgraph]``.
 """
 
 from __future__ import annotations
@@ -61,9 +62,9 @@ _NATIVE = "viewportai.context.langgraph.call"
 
 
 def skills_reducer(current: Mapping[str, Any] | None, update: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The reducer for the ``skills`` key. A whole ``SessionState`` replaces the value; a change (``added``,
-    ``removed``, ``called``) applies to the current value, so two ``load_skill`` calls in one step both land, and an
-    eviction removes exactly what it evicted."""
+    """The reducer for the skills state (the middleware's ``_skills`` key, or a custom graph's ``skills`` field). A
+    whole ``SessionState`` replaces the value; a change (``added``, ``removed``, ``called``) applies to the current
+    value, so two ``load_skill`` calls in one step both land, and an eviction removes exactly what it evicted."""
     if update is None:
         return dict(current) if current else {"v": 1, "loaded": []}
     if "added" not in update:
@@ -127,11 +128,16 @@ def _plain(m: object) -> object:
 
 
 def skills_session(registry: SkillRegistry, state: Mapping[str, Any]) -> Session:
-    """The conversation's session, from graph state: the persisted ``skills`` key, then the messages replayed on top
-    (model loads are in the transcript). Use it in custom graph nodes."""
-    # The middleware's private key, or a custom graph's own `skills` field. Keep that field out of your graph's input
-    # schema: whatever can write it decides which skills are loaded.
-    saved = as_map(state.get(SKILLS_KEY) if state.get(SKILLS_KEY) is not None else state.get("skills"))
+    """The conversation's session, from graph state: the persisted skills state, then the messages replayed on top
+    (model loads are in the transcript). Use it in custom graph nodes. It reads the middleware's private ``_skills`` key
+    when the state has one, and otherwise a custom graph's own ``skills`` field. Keep that field out of your graph's
+    input schema: whatever can write it decides which skills are loaded."""
+    return _session_from(registry, state, SKILLS_KEY if SKILLS_KEY in state else "skills")
+
+
+def _session_from(registry: SkillRegistry, state: Mapping[str, Any], key: str) -> Session:
+    """The middleware's own path passes the private key only, never a public field a client might be able to write."""
+    saved = as_map(state.get(key))
     messages = list(state.get("messages", []))
     return registry.session(
         state=cast("SessionState", saved) if saved is not None and saved.get("v") == 1 else None,
@@ -149,7 +155,7 @@ def _call_session(registry: SkillRegistry, state: Mapping[str, Any], call_id: st
         if any(c.get("id") == call_id for c in calls):
             at = i
             break
-    return skills_session(registry, {**state, "messages": messages[:at] if at >= 0 else messages})
+    return _session_from(registry, {**state, "messages": messages[:at] if at >= 0 else messages}, SKILLS_KEY)
 
 
 def _last_human_text(messages: Sequence[object]) -> str | None:
@@ -266,7 +272,7 @@ class SkillsMiddleware(AgentMiddleware):
         text = _last_human_text(state.get("messages", []))
         if text is None:
             return None
-        session = skills_session(self.registry, state)
+        session = _session_from(self.registry, state, SKILLS_KEY)
         before = session.state
         await session.prepare(text)
         delta = skills_delta(cast("Mapping[str, Any]", before), session)
@@ -277,7 +283,7 @@ class SkillsMiddleware(AgentMiddleware):
 
     # ---- model calls: only bound tools, plus Context's system prompt
     def _shape(self, request: ModelRequest) -> ModelRequest:
-        session = skills_session(self.registry, request.state)
+        session = _session_from(self.registry, request.state, SKILLS_KEY)
         prompt = session.prompt(None, messages=[_plain(m) for m in request.messages])
         order = {n: i for i, n in enumerate(prompt.tool_names)}
 

@@ -10,6 +10,7 @@ description: The public API in Python and TypeScript, side by side. Same concept
 | Registry | `context.SkillRegistry([...], tools=...)`, `skills.configure(...)` | `new SkillRegistry([...], { tools })`, `skills.configure({...})` |
 | Session | `skills.session()`, `skills.session(state=...)`, `skills.session(messages=...)` | `skills.session()`, `skills.session({ state })`, `skills.session({ messages })` |
 | Dispatch a tool call | `await session.call("load_skill", name="refunds")`, `await session.dispatch(name, args, call_id=...)` | `await session.call("load_skill", { name: "refunds" }, { callId })` |
+| Start a new step by hand (a skill loaded by the model binds its tools from the next step; building a prompt does this too) | `session.next_step()` | `session.nextStep()` |
 | Load from code | `session.load("refunds")`, `session.unload("refunds")` | `session.load("refunds")`, `session.unload("refunds")` |
 | Router and triggers for an input | `await session.prepare(input)` | `await session.prepare(input)` |
 | What is loaded | `session.loaded` (each equals its name), `"refunds" in session` | `session.loaded`, `session.loadedNames`, `session.has("refunds")` |
