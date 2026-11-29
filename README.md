@@ -115,7 +115,11 @@ npm install @viewportai/context @viewportai/core   # or: pnpm add @viewportai/co
 pip install viewport-context                        # or: uv add viewport-context
 ```
 
-The TypeScript package needs Node 22 or later and is ESM only. The Python package needs Python 3.11 or later. Adapters
+The TypeScript package needs Node 22 or later and is ESM only. Run a TypeScript file with `npx tsx file.mts` (or `node file.mts` on Node 22.18 or later, which strips types
+itself); the runnable quickstart is in the [npm README](https://github.com/viewportai/context/blob/main/ts/README.md#quickstart).
+
+Both packages install a `viewport-context` command (lint skills, per-skill token costs, preview a request). Try it without
+installing: `npx -p @viewportai/context viewport-context --help`, or `viewport-context --help` after `pip install`. The Python package needs Python 3.11 or later. Adapters
 for LangGraph, the OpenAI Agents SDK and others are optional: install the framework you use alongside.
 
 ### From source
@@ -135,6 +139,9 @@ cd context && make setup && make build
 Node 25 and later ship without corepack: run `npm install -g corepack` first, or install pnpm 10 and use `pnpm` in
 place of `corepack pnpm` (`make` falls back to `pnpm` on its own). pnpm may print "Ignored build scripts: esbuild";
 that is expected and needs no action.
+
+The packages under `examples/` and `bench/` depend on `@viewportai/context` with `workspace:*`, which links this checkout.
+To copy an example out of the repo, change that to `^0.1.0`.
 
 ## Getting started in 5 minutes
 
@@ -204,11 +211,6 @@ The Context docs (concepts, a guide per framework, the API reference) live in [d
 [docs.getviewport.com](https://docs.getviewport.com). The design and its decisions are in
 [DESIGN.md](DESIGN.md), and the offline benchmark (a token count against an all-upfront baseline, no model
 called) and its caveats in [bench/RESULTS.md](bench/RESULTS.md).
-
-## Background
-
-I started Viewport in early 2026. These packages are the v0.1 rebuild: small, composable pieces for agents that act,
-shaped by what I learned leading an agent platform in production.
 
 ## Status
 
