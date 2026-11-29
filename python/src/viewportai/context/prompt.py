@@ -398,6 +398,9 @@ def build_prompt(
                 sections.append(
                     Section(f"skill:{e.name}", "transcript", e.tokens, True, None, reg.get(e.name).priority)
                 )
+        # Instructions of skills since evicted or unloaded are still in the conversation.
+        if view.sent_tokens > 0:
+            sections.append(Section("sent", "transcript", view.sent_tokens, True))
     else:
         sections.append(Section("messages", "request", count(_serialize(messages)), True))
     if input is not None:

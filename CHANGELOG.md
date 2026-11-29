@@ -18,6 +18,8 @@ First release of `@viewportai/context` (npm) and `viewport-context` (PyPI), one 
   Agent SDK servers and denials, OpenAI Agents `runOptions(session)`) follow the same grant, through the new
   `session.granted` and `session.refusal(tool)`. The LangGraph adapter treats code loads read back from graph state as
   model loads.
+- Budgets keep counting the instructions of model-loaded skills after eviction or unload (`sent` in state and
+  prompts): evicting a model load frees only its tool schemas.
 
 - Skills as Agent Skills folders (`SKILL.md`), with Viewport fields (`tools`, `requires`, `loading`, `triggers`,
   `priority`, `budget`) in the frontmatter or an `agents/viewport.yaml` sidecar. Strict validation that reports every

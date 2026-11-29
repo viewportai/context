@@ -86,6 +86,13 @@ class SessionStateEntry(TypedDict):
     turn: NotRequired[int]
 
 
+class SentEntry(TypedDict):
+    """Skill instructions already sent in the transcript, by name and the content digest that was sent."""
+
+    name: str
+    hash: str
+
+
 class SessionState(TypedDict):
     """The persistable state of a session (``context/session-state/v1``). JSON safe."""
 
@@ -96,6 +103,9 @@ class SessionState(TypedDict):
     """``registry.digest`` when the state was taken."""
     called: NotRequired[list[str]]
     """Tools called so far, for ``tool_called`` triggers."""
+    sent: NotRequired[list[SentEntry]]
+    """Model-loaded skills whose instructions are already in the transcript but which were since evicted or unloaded.
+    They stay counted against the budget: the conversation still holds them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +244,8 @@ class SessionView:
     plan: _Plan
     entries: list[_Entry]
     derived: _Derived
+    sent_tokens: int = 0
+    """Tokens of skill instructions still in the transcript after their skill was evicted or unloaded."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +456,8 @@ class Session:
         self.options = self.registry.options
         self._plan = _plan_for(self.registry)
         self._entries: list[_Entry] = []
+        self._sent: list[_Entry] = []
+        """Transcript-tier entries no longer loaded: their instructions were sent and stay in the conversation."""
         self._names: set[str] = {e.name for e in self._plan.statics}
         self._called: dict[str, None] = {}
         self._replayed: set[str] = set()
@@ -534,6 +548,8 @@ class Session:
             }
             if self._called:
                 out["called"] = list(self._called)
+            if self._sent:
+                out["sent"] = [{"name": e.name, "hash": e.hash} for e in self._sent]
             return out
 
     @property
@@ -600,6 +616,10 @@ class Session:
 
             p = session.prompt("Where is A-1001?", extra={"date": "2026-11-25"})
         """
+        if input is not None and not isinstance(input, str):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise TypeError(
+                "prompt(input, messages=...): input is the new user message as a string; pass messages by keyword."
+            )
         with self._lock:
             self._pending.clear()
             if input is not None:
@@ -758,7 +778,7 @@ class Session:
         with self._lock:
             if self._derived is None or self._derived[0] != self._version:
                 self._derived = (self._version, self._derive(self._entries))
-            return SessionView(self._plan, self._entries, self._derived[1])
+            return SessionView(self._plan, self._entries, self._derived[1], sum(e.tokens for e in self._sent))
 
     def _derive(self, entries: Sequence[_Entry]) -> _Derived:
         """Visible tools and token totals for a set of loaded entries (the current ones, or a candidate set)."""
@@ -790,6 +810,10 @@ class Session:
         )
 
     def _commit(self, entries: list[_Entry]) -> None:
+        # A model-loaded skill's instructions were sent in a load_skill result and cannot be un-sent: when it leaves
+        # the loaded set (evicted or unloaded) it stays counted. Eviction frees only its tool schemas.
+        keep = {id(e) for e in entries}
+        self._sent.extend(e for e in self._entries if e.tier == "transcript" and id(e) not in keep)
         self._entries = entries
         self._names = {*(e.name for e in self._plan.statics), *(e.name for e in entries)}
         self._version += 1
@@ -862,6 +886,10 @@ class Session:
                 entries.append(self._entry(s, e["via"] if n == name else "requires", tier, e.get("turn") or 0, pinned))
         for c in state.get("called") or ():
             self._called[c] = None
+        # Instructions already in the transcript stay counted; their content is recounted with this session's counter.
+        for sent in state.get("sent") or ():
+            if sent["name"] in self.registry:
+                self._sent.append(self._entry(self.registry.get(sent["name"]), "model", "transcript", 0, sent["hash"]))
         self._commit(entries)
 
     def _could_have_loaded(self, e: Mapping[str, Any]) -> bool:
@@ -907,7 +935,11 @@ class Session:
         """What ``entries`` cost against each budget constraint."""
         plan = self._plan
         derived = self._derive(entries)
-        skills = plan.static_skill_tokens + derived.content_tokens
+        # Instructions already sent stay counted, including those of transcript entries this candidate set would drop.
+        kept = {id(e) for e in entries}
+        sent = sum(e.tokens for e in self._sent)
+        sent += sum(e.tokens for e in self._entries if e.tier == "transcript" and id(e) not in kept)
+        skills = plan.static_skill_tokens + derived.content_tokens + sent
         return _Usage(
             total=plan.instructions_tokens + plan.catalog_floor + skills + derived.tools_tokens,
             skills=skills,

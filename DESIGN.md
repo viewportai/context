@@ -1122,8 +1122,21 @@ Read from the installed SDKs' type definitions and source, and tested against th
   SDK's own not-found text. An ambient tool is always registered, even when a hidden skill also binds it. The LangGraph
   adapter checks code loads (`via: manual`) read back from graph state as model loads, because graph state can be
   written from outside the graph (`update_state`); hosts load `manual` skills from their own code each turn.
+- **Sent instructions stay counted.** A skill the model loaded leaves its instructions in the transcript, so when it
+  is evicted or unloaded its tokens move to the session's `sent` list (persisted in state as `sent`, a `sent` section
+  in context-scope prompts) instead of being freed. Eviction of a model-loaded skill frees only its tool schemas, as
+  6.4 always said; unloading a code (`session`-tier) load frees its instructions. Under a pack grant, `extend`'s
+  `ambient` option obeys the same reachability rule as tenant skills, and a tool object already in the pack counts
+  only through the pack. `prompt()` refuses a non-string input with a clear error.
 
 ### Known limits
+
+- Restored state may list a `trigger` skill whose trigger did not fire in this conversation; it is still checked
+  against the grant, so the effect is limited to loading a granted trigger skill early.
+- `read_skill_resource` checks the resolved path and size, then reads the file by path; a symlink swapped in between
+  (local write access to the skills folder) could read outside the skill. Opening once and checking the open file is
+  planned for v0.2.
+- Did-you-mean suggestions are case-sensitive (`REFUNDS` gets no hint).
 
 - An `unload()` from code is lost when a session is rebuilt from `messages` (the model's original load replays).
 - Tools are treated as immutable once registered (counts and recorded wrappers are cached per tool object).

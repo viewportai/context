@@ -112,6 +112,25 @@ export const SCHEMAS = {
           "type": "string"
         },
         "description": "Tool names called so far, for tool_called triggers."
+      },
+      "sent": {
+        "type": "array",
+        "description": "Model-loaded skills whose instructions are already in the transcript but which have since been evicted or unloaded. They stay counted: the conversation still holds them.",
+        "items": {
+          "type": "object",
+          "required": [
+            "name",
+            "hash"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   },

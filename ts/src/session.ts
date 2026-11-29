@@ -67,6 +67,11 @@ export interface SessionState {
   readonly loaded: readonly SessionStateEntry[];
   /** Tools called so far, for `tool_called` triggers. */
   readonly called?: readonly string[];
+  /**
+   * Model-loaded skills whose instructions are already in the transcript but which were since evicted or unloaded.
+   * They stay counted against the budget: the conversation still holds them.
+   */
+  readonly sent?: readonly { readonly name: string; readonly hash: string }[];
 }
 
 /** Options for `skills.session()`: registry defaults to override, plus where to resume from. */
@@ -155,6 +160,8 @@ export interface SessionView {
   readonly plan: Plan;
   readonly entries: readonly Entry[];
   readonly derived: Derived;
+  /** Tokens of skill instructions still in the transcript after their skill was evicted or unloaded. */
+  readonly sentTokens: number;
 }
 
 const PLANS = new WeakMap<SkillRegistry, Plan>();
@@ -180,6 +187,8 @@ export class Session {
   readonly options: ResolvedOptions;
   #plan: Plan;
   #entries: Entry[] = [];
+  /** Transcript-tier entries no longer loaded: their instructions were sent and stay in the conversation. */
+  #sent: Entry[] = [];
   #names = new Set<string>();
   #called = new Set<string>();
   #replayed = new Set<string>();
@@ -260,6 +269,7 @@ export class Session {
         turn,
       })),
       ...(this.#called.size > 0 && { called: [...this.#called] }),
+      ...(this.#sent.length > 0 && { sent: this.#sent.map(({ name, hash }) => ({ name, hash })) }),
     };
   }
 
@@ -326,6 +336,11 @@ export class Session {
    *     const p = session.prompt("Where is A-1001?", { extra: { date: "2026-11-25" } });
    */
   prompt(input?: string, options: PromptOptions = {}): Prompt {
+    if (input !== undefined && typeof input !== "string") {
+      throw new TypeError(
+        "prompt(input, options): input is the new user message as a string; pass messages as prompt(input, { messages }).",
+      );
+    }
     this.#pending.clear();
     if (input !== undefined) this.#applyInput(input, false);
     const p = buildPrompt(this, this.#view(), input, options);
@@ -505,7 +520,12 @@ export class Session {
   #view(): SessionView {
     if (this.#derived?.version !== this.#version)
       this.#derived = { version: this.#version, value: this.#derive(this.#entries) };
-    return { plan: this.#plan, entries: this.#entries, derived: this.#derived.value };
+    return {
+      plan: this.#plan,
+      entries: this.#entries,
+      derived: this.#derived.value,
+      sentTokens: this.#sent.reduce((s, e) => s + e.tokens, 0),
+    };
   }
 
   /** Visible tools and token totals for a set of loaded entries (the current ones, or a candidate set). */
@@ -533,6 +553,10 @@ export class Session {
   }
 
   #commit(entries: Entry[]): void {
+    // A model-loaded skill's instructions were sent in a load_skill result and cannot be un-sent: when it leaves the
+    // loaded set (evicted or unloaded) it stays counted. Eviction frees only its tool schemas.
+    const keep = new Set(entries);
+    for (const e of this.#entries) if (e.tier === "transcript" && !keep.has(e)) this.#sent.push(e);
     this.#entries = entries;
     this.#names = new Set([...this.#plan.statics.map((e) => e.name), ...entries.map((e) => e.name)]);
     this.#version++;
@@ -580,6 +604,11 @@ export class Session {
       }
     }
     for (const c of state.called ?? []) this.#called.add(c);
+    // Instructions already in the transcript stay counted; their content is recounted with this session's counter.
+    for (const e of state.sent ?? []) {
+      if (this.registry.has(e.name))
+        this.#sent.push(this.#entry(this.registry.get(e.name), "model", "transcript", 0, e.hash));
+    }
     this.#commit(entries);
   }
 
@@ -633,7 +662,11 @@ export class Session {
   #usage(entries: readonly Entry[]): { total: number; skills: number; tools: number; derived: Derived } {
     const plan = this.#plan;
     const derived = this.#derive(entries);
-    const skills = plan.staticSkillTokens + derived.contentTokens;
+    // Instructions already sent stay counted, including those of transcript entries this candidate set would drop.
+    const kept = new Set(entries);
+    let sent = this.#sent.reduce((s, e) => s + e.tokens, 0);
+    for (const e of this.#entries) if (e.tier === "transcript" && !kept.has(e)) sent += e.tokens;
+    const skills = plan.staticSkillTokens + derived.contentTokens + sent;
     return {
       total: plan.instructionsTokens + plan.catalogFloor + skills + derived.toolsTokens,
       skills,

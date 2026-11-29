@@ -442,8 +442,9 @@ class SkillRegistry:
         are the same immutable values (parsed once, never re-read), tools and session defaults carry over, and
         ``options`` override defaults for the new registry. A skill with a base skill's name is an error unless
         ``on_conflict="last_wins"`` (the tenant's version replaces the pack's). Only what is new is validated, so a
-        tenant skill can require pack skills and bind pack tools. For the same skills with different defaults (a
-        tenant's ``allow`` list or budget), ``configure()`` is cheaper: it shares everything.
+        tenant skill can require pack skills and bind pack tools (under a pack ``allow``, only tools a granted pack
+        skill binds). For the same skills with different defaults (a tenant's ``allow`` list or budget),
+        ``configure()`` is cheaper: it shares everything.
 
         ::
 
@@ -466,11 +467,21 @@ class SkillRegistry:
         # binds: naming a tool only hidden pack skills bind would reach past the grant.
         base_allow = self.options.allow
         if base_allow is not None:
-            reachable = {_as_tool(t).name for t in tools}
+            # A tool already in the pack counts only through the pack (passing the same Tool object again adds nothing).
+            reachable = {name for name in (_as_tool(t).name for t in tools) if name not in self.tools}
             reachable.update(n for n in self.tools if not self.owners_of(n))
             for s in self:
                 if all(n in base_allow for n in self.closure(s.name)):
                     reachable.update(s.tools)
+            over.extend(
+                SpecIssue(
+                    path="ambient",
+                    code="context.not_allowed",
+                    message=f'ambient names "{t}", which only skills outside the pack\'s allow bind.',
+                )
+                for t in ambient
+                if t not in reachable
+            )
             for entry in skills:
                 name = entry.name if isinstance(entry, Skill) else entry["name"]
                 for t in internals.skills[name].tools:

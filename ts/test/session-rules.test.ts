@@ -550,3 +550,56 @@ describe("release review round 3", () => {
     expect(s.isBound("admin_wipe")).toBe(false);
   });
 });
+
+describe("release review round 4", () => {
+  it("keeps extend's ambient inside the pack grant, and a re-passed pack tool reaches nothing", async () => {
+    const { fakeSkills, fakeTool } = await import("../src/testing/index.js");
+    const secret = fakeTool("secret_admin");
+    const pack = fakeSkills(
+      {
+        public: { description: "Public.", tools: ["pub_tool"] },
+        admin: { description: "Admin.", tools: ["secret_admin"] },
+      },
+      { tools: [fakeTool("pub_tool"), secret], allow: ["public"] },
+    );
+    expect(() => pack.extend({}, { ambient: ["secret_admin"] })).toThrow(/ambient names "secret_admin"/);
+    expect(() =>
+      pack.extend({
+        skills: [{ name: "t", description: "T.", instructions: "T.", tools: ["secret_admin"] }],
+        tools: [secret],
+      }),
+    ).toThrow(/binds "secret_admin"/);
+    expect(pack.extend({}, { ambient: ["pub_tool"] }).ambient).toContain("pub_tool");
+  });
+
+  it("keeps counting a model-loaded skill's instructions after it is evicted, and across a restore", async () => {
+    const { fakeSkills, fakeTool, wordCounter } = await import("../src/testing/index.js");
+    const reg = fakeSkills(
+      {
+        a: { description: "A.", tools: ["ta"], body: "one two three four five six seven eight nine ten" },
+        b: { description: "B.", tools: ["tb"], body: "one two three four five six seven eight nine ten" },
+      },
+      { tools: [fakeTool("ta"), fakeTool("tb")], counter: wordCounter() },
+    );
+    const s = reg.session();
+    await s.call("load_skill", { name: "a" });
+    const before = s.prompt().tokens;
+    s.unload("a");
+    const after = s.prompt();
+    expect(after.sections.map((x) => x.id)).toContain("sent");
+    expect(after.tokens).toBeLessThan(before);
+    expect(after.tokens).toBeGreaterThan(reg.session().prompt().tokens);
+    expect(s.state.sent?.map((e) => e.name)).toEqual(["a"]);
+    expect(reg.session({ state: s.state }).prompt().tokens).toBe(after.tokens);
+    const code = reg.session();
+    code.load("a");
+    code.unload("a");
+    expect(code.state.sent).toBeUndefined();
+  });
+
+  it("refuses a non-string prompt input with a clear error", async () => {
+    const { fakeSkills } = await import("../src/testing/index.js");
+    const s = fakeSkills({ a: { description: "A." } }).session();
+    expect(() => s.prompt({ messages: [] } as never)).toThrow(/input is the new user message as a string/);
+  });
+});

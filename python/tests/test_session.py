@@ -266,14 +266,20 @@ async def test_budget_reject_and_evict() -> None:
     second = s.load("b")
     assert second.status == "over_budget"
     assert "Unload a" in (second.message or "")
+    # Evicting a model-loaded skill frees only its tool schemas: its instructions are already in the transcript and
+    # stay counted. These skills bind no tools, so evicting a frees nothing and the load is refused.
     ev = fake_skills(spec, on_over_budget="evict", **tight).session()
     await ev.call("load_skill", name="a")
     out = await ev.call("load_skill", name="b")
     assert out.load is not None
-    assert out.load.status == "loaded"
-    assert out.load.evicted == ["a"]
-    assert "Unloaded to stay within budget: a." in out.content
-    assert ev.loaded == ["b"]
+    assert out.load.status == "over_budget"
+    assert out.content.endswith("Nothing more can be unloaded to make room. Continue without it.")
+    assert ev.loaded == ["a"]
+    # A code load sits in the session tier, so unloading it frees its instructions.
+    code = fake_skills(spec, **tight).session()
+    code.load("a")
+    assert code.unload("a")
+    assert code.load("b").status == "loaded"
     keep = fake_skills(spec, on_over_budget="evict", required=["a"], **tight).session()
     await keep.call("load_skill", name="a")
     blocked = await keep.call("load_skill", name="b")
@@ -410,11 +416,12 @@ async def test_over_budget_messages_never_ask_the_model_to_unload() -> None:
             **kwargs,
         )
 
-    evicting = reg(None).session()  # the default evicts model loads
+    evicting = reg(None).session()  # the default evicts model loads, but docs' instructions stay in the transcript
     await evicting.call("load_skill", name="docs")
     loaded = await evicting.call("load_skill", name="refunds")
     assert loaded.load is not None
-    assert loaded.load.evicted == ["docs"]
+    assert loaded.load.status == "over_budget"
+    assert loaded.content.endswith("Nothing more can be unloaded to make room. Continue without it.")
 
     strict = reg("reject").session()
     await strict.call("load_skill", name="docs")

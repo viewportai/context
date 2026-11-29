@@ -119,7 +119,8 @@ cd context && make setup && make build
 ```
 
 Context builds against a checkout of [viewportai/core](https://github.com/viewportai/core) next to it (Node 22.18 or
-later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). The repositories are private for now, so this
+later with corepack, Python 3.11+, [uv](https://docs.astral.sh/uv/)). Node 22.18 is the build tool's floor; the
+package itself runs on Node 22. The repositories are private for now, so this
 needs access to `viewportai/core` and `viewportai/context`.
 
 pnpm may print "Ignored build scripts: esbuild"; that is expected and needs no action.

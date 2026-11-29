@@ -29,7 +29,9 @@ sections: { catalog: 1500, skills: 6000 }
 ```
 
 Everything Context produces is counted, wherever it ends up: system sections, tool schemas, and the instructions of
-every skill the model loaded (the session knows what it returned). Pass the conversation as `messages` and the rest
+every skill the model loaded (the session knows what it returned), including skills since evicted or unloaded: their
+instructions are still in the conversation (the `sent` section). Evicting a skill the model loaded frees only its tool
+schemas; unloading a skill loaded from code also frees its instructions. Pass the conversation as `messages` and the rest
 of it is counted too, without double counting the `load_skill` results inside it; `budget.scope` says which
 (`context` or `request`). Leave room for the output yourself.
 

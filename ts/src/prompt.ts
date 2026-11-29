@@ -359,6 +359,8 @@ export function buildPrompt(
           priority: reg.get(e.name).priority,
         });
     }
+    // Instructions of skills since evicted or unloaded are still in the conversation.
+    if (view.sentTokens > 0) sections.push({ id: "sent", tier: "transcript", tokens: view.sentTokens, required: true });
   } else {
     sections.push({ id: "messages", tier: "request", tokens: count(serialize(options.messages)), required: true });
   }

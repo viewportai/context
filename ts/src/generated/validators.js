@@ -199,7 +199,7 @@ return errors === 0;
 validate20.evaluated = {"props":{"status":true,"skill":true,"tokens":true,"tools":true,"also_loaded":true,"evicted":true,"message":true},"dynamicProps":false,"dynamicItems":false};
 
 export const context_session_state_v1 = validate21;
-const schema32 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/session-state/v1.json","title":"SessionState","description":"The persistable state of one Context session. A machine record: extra fields are accepted and preserved.","type":"object","required":["v","loaded"],"properties":{"v":{"const":1},"registry":{"type":"string","description":"Digest of the registry the state was produced with."},"loaded":{"type":"array","items":{"type":"object","required":["name","hash","via"],"properties":{"name":{"type":"string"},"hash":{"type":"string","description":"Content digest the session is pinned to."},"via":{"enum":["always","model","router","trigger","requires","manual"]},"turn":{"type":"integer","minimum":0}}}},"called":{"type":"array","items":{"type":"string"},"description":"Tool names called so far, for tool_called triggers."}}};
+const schema32 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/session-state/v1.json","title":"SessionState","description":"The persistable state of one Context session. A machine record: extra fields are accepted and preserved.","type":"object","required":["v","loaded"],"properties":{"v":{"const":1},"registry":{"type":"string","description":"Digest of the registry the state was produced with."},"loaded":{"type":"array","items":{"type":"object","required":["name","hash","via"],"properties":{"name":{"type":"string"},"hash":{"type":"string","description":"Content digest the session is pinned to."},"via":{"enum":["always","model","router","trigger","requires","manual"]},"turn":{"type":"integer","minimum":0}}}},"called":{"type":"array","items":{"type":"string"},"description":"Tool names called so far, for tool_called triggers."},"sent":{"type":"array","description":"Model-loaded skills whose instructions are already in the transcript but which have since been evicted or unloaded. They stay counted: the conversation still holds them.","items":{"type":"object","required":["name","hash"],"properties":{"name":{"type":"string"},"hash":{"type":"string"}}}}}};
 
 function validate21(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 /*# sourceURL="https://getviewport.com/schemas/context/session-state/v1.json" */;
@@ -408,9 +408,15 @@ vErrors.push(err15);
 errors++;
 }
 }
-}
-else {
-const err16 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.sent !== undefined){
+let data10 = data.sent;
+if(Array.isArray(data10)){
+const len2 = data10.length;
+for(let i2=0; i2<len2; i2++){
+let data11 = data10[i2];
+if(data11 && typeof data11 == "object" && !Array.isArray(data11)){
+if(data11.name === undefined){
+const err16 = {instancePath:instancePath+"/sent/" + i2,schemaPath:"#/properties/sent/items/required",keyword:"required",params:{missingProperty: "name"},message:"must have required property '"+"name"+"'"};
 if(vErrors === null){
 vErrors = [err16];
 }
@@ -419,10 +425,79 @@ vErrors.push(err16);
 }
 errors++;
 }
+if(data11.hash === undefined){
+const err17 = {instancePath:instancePath+"/sent/" + i2,schemaPath:"#/properties/sent/items/required",keyword:"required",params:{missingProperty: "hash"},message:"must have required property '"+"hash"+"'"};
+if(vErrors === null){
+vErrors = [err17];
+}
+else {
+vErrors.push(err17);
+}
+errors++;
+}
+if(data11.name !== undefined){
+if(typeof data11.name !== "string"){
+const err18 = {instancePath:instancePath+"/sent/" + i2+"/name",schemaPath:"#/properties/sent/items/properties/name/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err18];
+}
+else {
+vErrors.push(err18);
+}
+errors++;
+}
+}
+if(data11.hash !== undefined){
+if(typeof data11.hash !== "string"){
+const err19 = {instancePath:instancePath+"/sent/" + i2+"/hash",schemaPath:"#/properties/sent/items/properties/hash/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err19];
+}
+else {
+vErrors.push(err19);
+}
+errors++;
+}
+}
+}
+else {
+const err20 = {instancePath:instancePath+"/sent/" + i2,schemaPath:"#/properties/sent/items/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err20];
+}
+else {
+vErrors.push(err20);
+}
+errors++;
+}
+}
+}
+else {
+const err21 = {instancePath:instancePath+"/sent",schemaPath:"#/properties/sent/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err21];
+}
+else {
+vErrors.push(err21);
+}
+errors++;
+}
+}
+}
+else {
+const err22 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err22];
+}
+else {
+vErrors.push(err22);
+}
+errors++;
+}
 validate21.errors = vErrors;
 return errors === 0;
 }
-validate21.evaluated = {"props":{"v":true,"registry":true,"loaded":true,"called":true},"dynamicProps":false,"dynamicItems":false};
+validate21.evaluated = {"props":{"v":true,"registry":true,"loaded":true,"called":true,"sent":true},"dynamicProps":false,"dynamicItems":false};
 
 export const context_skill_v1 = validate22;
 const schema33 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://getviewport.com/schemas/context/skill/v1.json","title":"SkillFrontmatter","description":"The YAML frontmatter of a SKILL.md file. A strict superset of the Agent Skills specification (agentskills.io/specification): the six spec fields plus optional Viewport fields. Keys documented by Claude Code are accepted and preserved (see claude_code_keys in the loader); any other key is an error.","type":"object","required":["name","description"],"additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$","description":"Lowercase letters, digits and single hyphens. Must equal the skill's directory name."},"description":{"type":"string","minLength":1,"maxLength":1024,"description":"What the skill does and when to use it."},"license":{"type":"string","description":"License name or a reference to a bundled license file."},"compatibility":{"type":"string","minLength":1,"maxLength":500,"description":"Environment requirements."},"metadata":{"type":"object","additionalProperties":{"type":"string"},"description":"Client-specific string properties."},"allowed-tools":{"type":"string","description":"Agent Skills (experimental): space-separated pre-approved tools. Preserved, not enforced by Viewport."},"tools":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/tools"},"requires":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/requires"},"loading":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/loading"},"triggers":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/triggers"},"priority":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/priority"},"budget":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/budget"},"version":{"$ref":"https://getviewport.com/schemas/context/skill-sidecar/v1.json#/properties/version"}}};

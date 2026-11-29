@@ -289,8 +289,8 @@ export class SkillRegistry implements Iterable<Skill> {
    * A new registry with this one's skills plus more: a tenant's own skills on top of a shared pack. Base skills are
    * the same immutable values (parsed once, never re-read), tools and session defaults carry over, and `options`
    * override defaults for the new registry. A skill with a base skill's name is an error unless
-   * `onConflict: "last_wins"` (the tenant's version replaces the pack's). Everything is validated again together,
-   * so a tenant skill can require pack skills and bind pack tools. For the same skills with different defaults
+   * `onConflict: "last_wins"` (the tenant's version replaces the pack's). Only what is new is validated, so a tenant
+   * skill can require pack skills and bind pack tools (under a pack `allow`, only tools a granted pack skill binds). For the same skills with different defaults
    * (a tenant's `allow` list or budget), `configure()` is cheaper: it shares everything.
    *
    *     const pack = await loadSkills("packs/support-v3", { tools });
@@ -317,10 +317,20 @@ export class SkillRegistry implements Iterable<Skill> {
     // naming a tool only hidden pack skills bind would reach past the grant.
     const baseAllow = this.options.allow;
     if (baseAllow !== undefined) {
-      const reachable = new Set((more.tools ?? []).map((t) => t.name));
+      // A tool already in the pack counts only through the pack (passing the same Tool object again adds nothing).
+      const reachable = new Set((more.tools ?? []).map((t) => t.name).filter((n) => !this.tools.has(n)));
       for (const [name] of this.tools) if (this.ownersOf(name).length === 0) reachable.add(name);
       for (const s of this) {
         if (this.closure(s.name).every((n) => baseAllow.includes(n))) for (const t of s.tools) reachable.add(t);
+      }
+      for (const t of ambient ?? []) {
+        if (!reachable.has(t)) {
+          over.push({
+            path: "ambient",
+            code: "context.not_allowed",
+            message: `ambient names "${t}", which only skills outside the pack's allow bind.`,
+          });
+        }
       }
       for (const s of more.skills ?? []) {
         for (const t of (internals.skills.get(s.name) as Skill).tools) {

@@ -4,23 +4,77 @@
   "title": "SessionState",
   "description": "The persistable state of one Context session. A machine record: extra fields are accepted and preserved.",
   "type": "object",
-  "required": ["v", "loaded"],
+  "required": [
+    "v",
+    "loaded"
+  ],
   "properties": {
-    "v": { "const": 1 },
-    "registry": { "type": "string", "description": "Digest of the registry the state was produced with." },
+    "v": {
+      "const": 1
+    },
+    "registry": {
+      "type": "string",
+      "description": "Digest of the registry the state was produced with."
+    },
     "loaded": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "hash", "via"],
+        "required": [
+          "name",
+          "hash",
+          "via"
+        ],
         "properties": {
-          "name": { "type": "string" },
-          "hash": { "type": "string", "description": "Content digest the session is pinned to." },
-          "via": { "enum": ["always", "model", "router", "trigger", "requires", "manual"] },
-          "turn": { "type": "integer", "minimum": 0 }
+          "name": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string",
+            "description": "Content digest the session is pinned to."
+          },
+          "via": {
+            "enum": [
+              "always",
+              "model",
+              "router",
+              "trigger",
+              "requires",
+              "manual"
+            ]
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       }
     },
-    "called": { "type": "array", "items": { "type": "string" }, "description": "Tool names called so far, for tool_called triggers." }
+    "called": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Tool names called so far, for tool_called triggers."
+    },
+    "sent": {
+      "type": "array",
+      "description": "Model-loaded skills whose instructions are already in the transcript but which have since been evicted or unloaded. They stay counted: the conversation still holds them.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "hash"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          }
+        }
+      }
+    }
   }
 }

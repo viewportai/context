@@ -465,3 +465,55 @@ async def test_an_ambient_tool_is_registered_even_when_a_hidden_skill_binds_it()
     assert s.granted == ["public"]
     assert s.refusal("pub_tool") == "pub_tool is not available. Load the public skill first."
     assert s.refusal("now") is None
+
+
+def test_extend_ambient_stays_inside_the_pack_grant() -> None:
+    secret = fake_tool("secret_admin")
+    pack = fake_skills(
+        {
+            "public": {"description": "Public.", "tools": ["pub_tool"]},
+            "admin": {"description": "Admin.", "tools": ["secret_admin"]},
+        },
+        tools=[fake_tool("pub_tool"), secret],
+        allow=["public"],
+    )
+    with pytest.raises(SpecError, match='ambient names "secret_admin"'):
+        pack.extend(ambient=["secret_admin"])
+    with pytest.raises(SpecError, match='binds "secret_admin"'):
+        pack.extend(
+            skills=[Skill(name="t", description="T.", instructions="T.", tools=["secret_admin"])], tools=[secret]
+        )
+    assert "pub_tool" in pack.extend(ambient=["pub_tool"]).ambient
+
+
+async def test_evicted_or_unloaded_model_loads_stay_counted_and_persist() -> None:
+    from viewportai.context.testing import word_counter
+
+    reg = fake_skills(
+        {
+            "a": {"description": "A.", "tools": ["ta"], "body": "one two three four five six seven eight nine ten"},
+            "b": {"description": "B.", "tools": ["tb"], "body": "one two three four five six seven eight nine ten"},
+        },
+        tools=[fake_tool("ta"), fake_tool("tb")],
+        counter=word_counter(),
+    )
+    s = reg.session()
+    await s.call("load_skill", name="a")
+    before = s.prompt().tokens
+    s.unload("a")
+    after = s.prompt()
+    assert "sent" in [x.id for x in after.sections]
+    assert after.tokens < before
+    assert after.tokens > reg.session().prompt().tokens
+    assert [e["name"] for e in s.state.get("sent", [])] == ["a"]
+    assert reg.session(state=s.state).prompt().tokens == after.tokens
+    code = reg.session()
+    code.load("a")
+    code.unload("a")
+    assert "sent" not in code.state
+
+
+def test_a_non_string_prompt_input_is_refused_clearly() -> None:
+    s = fake_skills({"a": {"description": "A."}}).session()
+    with pytest.raises(TypeError, match="input is the new user message as a string"):
+        s.prompt({"messages": []})  # type: ignore[arg-type]
